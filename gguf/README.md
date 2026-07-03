@@ -1,4 +1,3 @@
-
 <img src="https://raw.githubusercontent.com/davserv/Decom-IA/refs/heads/main/icon.png" min-width="150px" max-width="150px" width="150px" align="right" alt="">
 
 # DECOM IA | É UM AGENTE SIMPLES DE IA QUE RODA NO SEU TERMINAL.
@@ -22,20 +21,65 @@ DECOM IA É UM AGENTE SIMPLES DE IA. APLICATIVO BY DEVELOPER DAVIDSONBPE...
 
 ## instalação rápido llama.cpp em GGUF
 
-1. Baixar llama.cpp (supondo Linux/Mac)
+### INSTALL - LINUX / MACOS / WSL2
 
 ```bash
-git clone https://github.com/ggml-org/llama.cpp
-cd llama.cpp
+curl -fsSL https://raw.githubusercontent.com/davserv/Decom-IA/main/gguf/llama-linux/install.sh | bash
+```
+--------
+
+1. Baixar e descompaquitar llama.cpp (supondo Linux/Mac)
+
+```bash
+wget https://github.com/ggml-org/llama.cpp/releases/download/b9867/llama-b9867-bin-ubuntu-x64.tar.gz
+
+tar -xvf llama-b9867-bin-ubuntu-x64.tar.gz
 ```
 
-2. Baixar um modelo GGUF, ex: LFM2 ou QWEN2 quantizado
+2. Baixar um modelo GGUF e mover na pasta llama-b9867, ex: LFM2 ou QWEN2 quantizado
 
 ```bash
-wget https://huggingface.co/LiquidAI/LFM2-350M-GGUF/resolve/main/LFM2-350M-Q4_0.gguf
+wget https://huggingface.co/LiquidAI/LFM2-350M-GGUF/resolve/main/LFM2-350M-Q5_K_M.gguf
+
 wget https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q2_k.gguf
+
+mv LFM2-350M-Q5_K_M.gguf llama-b9867
 ```
-------
+
+3. Dê permissão de execução se necessário. Execute o modelo.
+
+```bash
+chmod +x ./llama-server
+./llama-server -m LFM2-350M-Q5_K_M.gguf
+```
+
+
+4. O servidor iniciará e mostrará uma URL. A API estará em `http://localhost:8080/` ou api `http://localhost:8080/v1/chat/completions`.
+
+
+
+
+## Abra um novo terminal e instale o chat.sh
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/davserv/Decom-IA/main/gguf/install.sh | bash
+```
+### Autere o modelo para o que vc baixou...
+-------
+
+## 📌 execute este comando.
+
+```bash
+chmod +x chat.sh && ./chat.sh
+```
+--------
+
+### IMG ILUSTRATIVA LINUX
+
+[![Decom-IA](linux.jpg)](https://github.com/davserv/Decom-IA/)
+
+--------
+
 
 ## Instalação Windows
 
@@ -111,12 +155,6 @@ curl -fsSL https://raw.githubusercontent.com/davserv/Decom-IA/main/gguf/install.
 ```bash
 chmod +x chat.sh && ./chat.sh
 ```
---------
-
-### IMG ILUSTRATIVA LINUX
-
-[![Decom-IA](linux.jpg)](https://github.com/davserv/Decom-IA/)
-
 --------
 
 ### DOAR COM
