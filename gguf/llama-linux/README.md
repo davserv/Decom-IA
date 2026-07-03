@@ -77,7 +77,7 @@ chmod +x chat.sh && ./chat.sh
 
 ### IMG ILUSTRATIVA LINUX
 
-[![Decom-IA](./linux.jpg)](https://github.com/davserv/Decom-IA/)
+[![Decom-IA](../linux.jpg)](https://github.com/davserv/Decom-IA/)
 
 --------
 
