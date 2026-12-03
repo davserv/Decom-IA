@@ -599,7 +599,7 @@ impl App {
 
     /// Enter na tela de chave: testa a conexão antes de salvar.
     fn submit_key(&mut self, provider_name: &str, raw: &str, reveal: bool) {
-        let key = raw.trim();
+        let key = normalize_key(raw);
         let Some(index) = self
             .config
             .providers
@@ -622,7 +622,7 @@ impl App {
 
         // Provedores locais sem exigência de chave não precisam de teste de conexão.
         if !self.config.providers[index].requires_key {
-            self.apply_key(provider_name, key, None);
+            self.apply_key(provider_name, &key, None);
             return;
         }
 
@@ -1075,11 +1075,7 @@ impl App {
                 input.push_str(&clean);
             }
             Modal::KeyInput { input, .. } => {
-                let clean: String = text
-                    .chars()
-                    .filter(|c| !c.is_control() && !c.is_whitespace())
-                    .collect();
-                input.push_str(&clean);
+                input.push_str(&normalize_key(text));
             }
             _ => {}
         }
@@ -1616,16 +1612,48 @@ fn spawn_input_events() -> UnboundedReceiver<Event> {
 }
 
 /// Lê o texto do clipboard do Windows.
+///
+/// O clipboard é um recurso compartilhado: se outro programa o mantiver
+/// aberto por um instante (o próprio terminal, gerenciadores de área de
+/// transferência, RDP), a tentativa de abrir falha. Repetir por até ~1,5 s
+/// elimina quase todos esses falsos negativos ao colar a chave com Ctrl+V.
 #[cfg(windows)]
 fn read_clipboard() -> Option<String> {
-    let mut clipboard = arboard::Clipboard::new().ok()?;
-    let text = clipboard.get_text().ok()?;
+    let mut clipboard = None;
+    for attempt in 0..12 {
+        match arboard::Clipboard::new() {
+            Ok(clip) => {
+                clipboard = Some(clip);
+                break;
+            }
+            Err(_) if attempt + 1 < 12 => std::thread::sleep(Duration::from_millis(125)),
+            Err(_) => break,
+        }
+    }
+    let text = clipboard?.get_text().ok()?;
     let text = text.trim();
     if text.is_empty() {
         None
     } else {
         Some(text.to_string())
     }
+}
+
+/// Limpa o texto de uma chave de API: remove espaços, caracteres de controle,
+/// espaços não separáveis e caracteres invisíveis que sobrevivem a cópias de
+/// páginas web, além de aspas que vêm junto quando a cópia inclui a formatação.
+fn normalize_key(raw: &str) -> String {
+    let clean: String = raw
+        .chars()
+        .filter(|c| {
+            !c.is_control()
+                && !c.is_whitespace()
+                && !matches!(*c, '\u{a0}' | '\u{200b}'..='\u{200f}' | '\u{feff}')
+        })
+        .collect();
+    clean
+        .trim_matches(|c| c == '"' || c == '\'')
+        .to_string()
 }
 
 pub async fn run<B: Backend>(
@@ -1662,4 +1690,21 @@ pub async fn run<B: Backend>(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod normalize_key_tests {
+    use super::*;
+
+    #[test]
+    fn normalize_key_strips_noise() {
+        assert_eq!(normalize_key(" gsk_ABC123 "), "gsk_ABC123");
+        assert_eq!(normalize_key("gsk_ABC\u{200b}123"), "gsk_ABC123");
+        assert_eq!(normalize_key("\u{a0}AIzaSy ABC\u{feff}"), "AIzaSyABC");
+        assert_eq!(normalize_key("\"sk-proj-A1B2\""), "sk-proj-A1B2");
+        assert_eq!(normalize_key("'sk-A1B2'\r\n"), "sk-A1B2");
+        // Chaves legítimas não contêm aspas no meio: elas são preservadas.
+        assert_eq!(normalize_key("ab\"cd"), "ab\"cd");
+        assert_eq!(normalize_key(""), "");
+    }
 }

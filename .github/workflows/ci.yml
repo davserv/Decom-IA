@@ -1,0 +1,34 @@
+name: ci
+
+on:
+  push:
+    branches: ["main", "master", "app"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Verificar compilação
+        run: cargo check --locked --all-targets
+
+      - name: Testes
+        run: cargo test --locked
+
+      - name: Compilar (debug)
+        run: cargo build --locked

@@ -4,11 +4,17 @@ mod provider;
 mod ui;
 
 use anyhow::Result;
+// Colagem com marcadores: comando existente apenas no Unix (o Windows cola
+// lendo o clipboard direto — ver app::read_clipboard).
+#[cfg(unix)]
 use crossterm::event::{DisableBracketedPaste, EnableBracketedPaste};
 use crossterm::{execute, terminal};
 use std::io::stdout;
 
 fn restore_terminal() {
+    // Colagem com marcadores (bracketed paste) só é implementada pelo
+    // crossterm no Unix; no Windows o comando pode falhar no console legado.
+    #[cfg(unix)]
     let _ = execute!(stdout(), DisableBracketedPaste);
     let _ = terminal::disable_raw_mode();
     let _ = execute!(stdout(), terminal::LeaveAlternateScreen);
@@ -36,11 +42,13 @@ async fn main() -> Result<()> {
     let (mut app, receiver) = app::App::new(config, config_path);
 
     terminal::enable_raw_mode()?;
-    execute!(
-        stdout(),
-        terminal::EnterAlternateScreen,
-        EnableBracketedPaste
-    )?;
+    execute!(stdout(), terminal::EnterAlternateScreen)?;
+    // Colagem com marcadores só existe no Unix. No Windows o crossterm nem
+    // emite Event::Paste (o console entrega o texto como teclas soltas) e o
+    // comando retorna erro no console legado, o que derrubaria o app logo na
+    // inicialização. No Windows o colar é feito lendo o clipboard direto.
+    #[cfg(unix)]
+    let _ = execute!(stdout(), EnableBracketedPaste);
     let mut terminal = ratatui::Terminal::new(ratatui::backend::CrosstermBackend::new(stdout()))?;
 
     let result = app::run(&mut terminal, &mut app, receiver).await;

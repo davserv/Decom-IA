@@ -2,7 +2,7 @@ name: release
 
 on:
   push:
-    branches: ["app", "master"]
+    branches: ["main", "master", "app"]
     tags:
       - "v*"
   workflow_dispatch:
@@ -20,7 +20,7 @@ env:
 jobs:
   linux:
     name: Linux x86_64
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
@@ -40,14 +40,14 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             version="${GITHUB_REF_NAME#v}"
           else
-            # Execução manual (workflow_dispatch): usa a versão do Cargo.toml.
+            # Execução manual ou por push: usa a versão do Cargo.toml.
             version="$(grep -m1 '^version =' Cargo.toml | cut -d'"' -f2)"
           fi
           name="decom-ia-${version}-linux-x86_64"
           mkdir -p "dist/${name}"
           install -m 755 target/x86_64-unknown-linux-gnu/release/decom-ia "dist/${name}/decom-ia"
           # README/LICENSE são opcionais: não quebram a release se faltarem.
-          for file in README.md LICENSE; do
+          for file in README.md LICENSE.txt; do
             if [ -f "$file" ]; then
               install -m 644 "$file" "dist/${name}/"
             else
@@ -127,7 +127,7 @@ jobs:
           # Binário avulso para uso direto no terminal.
           cp "${app}/Contents/MacOS/decom-ia" "${stage}/decom-ia"
           chmod +x "${stage}/decom-ia"
-          for file in README.md LICENSE; do
+          for file in README.md LICENSE.txt; do
             if [ -f "$file" ]; then
               cp "$file" "${stage}/"
             else
@@ -165,7 +165,7 @@ jobs:
           if ($env:GITHUB_REF -like 'refs/tags/*') {
             $version = $env:GITHUB_REF_NAME -replace '^v', ''
           } else {
-            # Execução manual (workflow_dispatch): usa a versão do Cargo.toml.
+            # Execução manual ou por push: usa a versão do Cargo.toml.
             $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
           }
           $name = "decom-ia-$version-windows-x86_64"
@@ -173,14 +173,14 @@ jobs:
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item "target/x86_64-pc-windows-msvc/release/decom-ia.exe" $stage
           # README/LICENSE/ícone são opcionais: não quebram a release se faltarem.
-          foreach ($file in @('README.md', 'LICENSE', 'icons/decom-ia.ico')) {
+          foreach ($file in @('README.md', 'LICENSE.txt', 'icons/decom-ia.ico')) {
             if (Test-Path -LiteralPath $file) {
               Copy-Item -LiteralPath $file -Destination $stage
             } else {
               Write-Warning "$file não está no repositório"
             }
           }
-          Compress-Archive -Path $stage -DestinationPath "dist/$name.zip"
+          Compress-Archive -Path $stage -DestinationPath "dist/$name.zip" -Force
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  ${name}.zip" | Out-File -Encoding ascii "dist/${name}.zip.sha256"
 
@@ -196,7 +196,7 @@ jobs:
     needs: [linux, macos, windows]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
@@ -204,7 +204,7 @@ jobs:
       - name: Listar arquivos
         run: ls -laR dist
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           files: dist/*
           generate_release_notes: true

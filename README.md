@@ -93,11 +93,13 @@ Na primeira execução, o app abre uma tela de boas-vindas. Escolha **Conectar u
 
 A chave fica salva no `config.toml` local, com permissão restrita (`600` no Linux/macOS). Na tela de gerenciamento (`F2`), `c` também conecta/troca a chave do provedor selecionado.
 
-> No Windows (cmd, PowerShell ou Windows Terminal), `Ctrl+V` e `Shift+Insert` leem o clipboard do sistema diretamente — o console de lá entrega texto colado como teclas soltas e podia cortar a chave. Se o atalho não responder, use o menu **Colar** do terminal (botão direito).
+> No Windows (cmd, PowerShell ou Windows Terminal), `Ctrl+V` e `Shift+Insert` leem o clipboard do sistema diretamente (com novas tentativas por até 1,5 s se outro programa estiver usando a área de transferência) — o console de lá entrega texto colado como teclas soltas e podia cortar a chave. O texto colado é limpo automaticamente: espaços, quebras de linha, aspas das pontas e caracteres invisíveis copiados de páginas web são removidos. Se o atalho não responder, use o menu **Colar** do terminal (botão direito).
 
 ### Chaves por variável de ambiente
 
-Se preferir não gravar a chave no config, use as variáveis de ambiente (o app lê `api_key_env`):
+Se preferir não gravar a chave no config, use as variáveis de ambiente (o app lê `api_key_env`).
+
+No Linux/macOS (bash/zsh):
 
 ```bash
 export GROQ_API_KEY="..."
@@ -108,6 +110,24 @@ export ANTHROPIC_API_KEY="..."
 export DEEPSEEK_API_KEY="..."
 export MISTRAL_API_KEY="..."
 export CEREBRAS_API_KEY="..."
+```
+
+No Windows (PowerShell), apenas na sessão atual:
+
+```powershell
+$env:GROQ_API_KEY = "gsk_..."
+```
+
+Ou de forma permanente (o valor só é visível para programas abertos **depois** do comando — feche e reabra o terminal):
+
+```powershell
+[Environment]::SetEnvironmentVariable("GROQ_API_KEY", "gsk_...", "User")
+```
+
+No cmd, de forma permanente (também exige reabrir o terminal):
+
+```bat
+setx GROQ_API_KEY "gsk_..."
 ```
 
 A chave digitada no app (`Ctrl+K`/`F2`) tem prioridade; a variável de ambiente é usada quando não há chave salva. Você também pode usar `api_key` direto no TOML.
@@ -171,12 +191,15 @@ No gerenciador (`F2`): `a` adicionar, `e` editar, `c` conectar chave, `d` remove
 
 ## Releases automáticas
 
-O workflow [`.github/workflows/release.yml`](.github/workflows/release.yml) é disparado por tags `v*` (ou manualmente) e gera:
+Dois workflows cuidam do Windows, Linux e macOS:
 
-- Linux: `.tar.gz` com binário, README, ícone PNG e `.desktop`.
-- macOS: `.zip` com binário universal (arm64 + Intel), `decom-ia.app` com `AppIcon.icns` e assinatura ad-hoc.
-- Windows: `.zip` com `decom-ia.exe` e **ícone embutido** no executável via `build.rs` (`icons/decom-ia.ico`).
-- Checksums SHA-256 de cada pacote.
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — em todo push/PR para `main`/`master`/`app`: `cargo check`, `cargo test` e `cargo build` rodando em **ubuntu-latest, macos-latest e windows-latest**.
+- [`.github/workflows/release.yml`](.github/workflows/release.yml) — disparado por tags `v*` (ou manualmente em qualquer branch) e gera:
+
+  - Linux: `.tar.gz` com binário, README, ícone PNG e `.desktop`.
+  - macOS: `.zip` com binário universal (arm64 + Intel), `decom-ia.app` com `AppIcon.icns` e assinatura ad-hoc.
+  - Windows: `.zip` com `decom-ia.exe` e **ícone embutido** no executável via `build.rs` (`icons/decom-ia.ico`).
+  - Checksums SHA-256 de cada pacote.
 
 Para publicar:
 
