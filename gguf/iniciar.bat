@@ -1,1 +1,0 @@
-.\llamafile.exe --server --model -MODEL-.gguf
