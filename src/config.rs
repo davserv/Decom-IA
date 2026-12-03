@@ -158,6 +158,17 @@ pub fn default_providers() -> Vec<Provider> {
             &["llama3.2", "qwen2.5", "mistral"],
         )
         .with_note("Roda na sua máquina, sem custo e sem chave. Inicie com `ollama serve`."),
+
+        provider(
+            "llamafile (local)",
+            ApiFlavor::Openai,
+            "http://localhost:8080/v1",
+            Tier::Free,
+            None,
+            &["Qwen3.gguf", "LFM2.5.gguf", "Qwen2.gguf"],
+        )
+        .with_note("Roda na sua máquina, sem custo e sem chave. Inicie com `llamafile serve`."),
+
         provider(
             "Groq",
             ApiFlavor::Openai,
