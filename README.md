@@ -87,13 +87,13 @@ Na primeira execução, o app abre uma tela de boas-vindas. Escolha **Conectar u
 
 1. Pressione `Ctrl+K` (ou digite `/connect`).
 2. Escolha o provedor (ex.: Groq, Google Gemini, OpenAI).
-3. Cole a chave com `Ctrl+Shift+V` (ou botão direito do mouse) e pressione `Enter`.
+3. Cole a chave com `Ctrl+V`/`Ctrl+Shift+V` (ou botão direito do mouse) e pressione `Enter`. Abaixo do campo aparece a contagem de caracteres, para conferir se colou tudo.
 4. O app testa a conexão na hora consultando `/models`; se a chave for recusada, a tela mostra o erro e a chave **não** é salva — corrija e tente de novo.
 5. Com a chave válida, o provedor fica ativo automaticamente. Use `/models` para escolher um modelo da lista real da API.
 
 A chave fica salva no `config.toml` local, com permissão restrita (`600` no Linux/macOS). Na tela de gerenciamento (`F2`), `c` também conecta/troca a chave do provedor selecionado.
 
-> No Windows, use o Windows Terminal. Se o atalho de colar não funcionar, ative "colar ao clicar com o botão direito" nas configurações do terminal.
+> No Windows (cmd, PowerShell ou Windows Terminal), `Ctrl+V` e `Shift+Insert` leem o clipboard do sistema diretamente — o console de lá entrega texto colado como teclas soltas e podia cortar a chave. Se o atalho não responder, use o menu **Colar** do terminal (botão direito).
 
 ### Chaves por variável de ambiente
 

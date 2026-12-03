@@ -762,6 +762,16 @@ fn draw_key_input(
         Span::styled(fit(&shown, 58), Style::default().fg(Color::White)),
         Span::styled("▊", Style::default().fg(ACCENT)),
     ]));
+    // Contagem visível: com a chave oculta, é assim que dá para conferir se colou tudo.
+    let chars = input.chars().count();
+    if chars > 0 {
+        let label = if chars == 1 {
+            "1 caractere".to_string()
+        } else {
+            format!("{chars} caracteres")
+        };
+        lines.push(Line::from(Span::styled(label, Style::default().fg(MUTED))));
+    }
     lines.push(Line::from(""));
 
     if let Some(provider) = provider {

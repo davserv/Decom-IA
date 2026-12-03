@@ -2,8 +2,7 @@ use crate::config::{ApiFlavor, Config, Provider, Tier};
 use crate::provider::{self, ChatMessage, Role as ProviderRole, StreamEvent};
 use crate::ui;
 use anyhow::{Context, Result};
-use crossterm::event::{Event, EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
-use futures_util::StreamExt;
+use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::backend::Backend;
 use ratatui::Terminal;
 use std::path::PathBuf;
@@ -1057,24 +1056,44 @@ impl App {
                 }
                 self.on_key(key);
             }
-            Event::Paste(text) => {
-                if let Modal::Form(draft) = &mut self.modal {
-                    draft.push_str(&text);
-                } else if let Modal::CustomModel { input } = &mut self.modal {
-                    let clean: String = text.chars().filter(|c| !c.is_control()).collect();
-                    input.push_str(&clean);
-                } else if let Modal::KeyInput { input, .. } = &mut self.modal {
-                    let clean: String = text
-                        .chars()
-                        .filter(|c| !c.is_control() && !c.is_whitespace())
-                        .collect();
-                    input.push_str(&clean);
-                } else if matches!(self.modal, Modal::None) {
-                    self.insert_str(&text);
-                }
-            }
+            Event::Paste(text) => self.handle_paste(&text),
             Event::Resize(_, _) => {}
             _ => {}
+        }
+    }
+
+    /// Insere texto colado no campo apropriado.
+    fn handle_paste(&mut self, text: &str) {
+        if matches!(self.modal, Modal::None) {
+            self.insert_str(text);
+            return;
+        }
+        match &mut self.modal {
+            Modal::Form(draft) => draft.push_str(text),
+            Modal::CustomModel { input } => {
+                let clean: String = text.chars().filter(|c| !c.is_control()).collect();
+                input.push_str(&clean);
+            }
+            Modal::KeyInput { input, .. } => {
+                let clean: String = text
+                    .chars()
+                    .filter(|c| !c.is_control() && !c.is_whitespace())
+                    .collect();
+                input.push_str(&clean);
+            }
+            _ => {}
+        }
+    }
+
+    /// Ctrl+V (e Shift+Insert quando o terminal não cola por conta própria).
+    #[cfg(windows)]
+    fn is_paste_shortcut(key: &KeyEvent) -> bool {
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let shift = key.modifiers.contains(KeyModifiers::SHIFT);
+        match key.code {
+            KeyCode::Char('v') | KeyCode::Char('V') => ctrl,
+            KeyCode::Insert => shift,
+            _ => false,
         }
     }
 
@@ -1120,6 +1139,20 @@ impl App {
         }
 
         if self.validating {
+            return;
+        }
+
+        // No Windows o crossterm não emite Event::Paste: a colagem chega como
+        // teclas soltas, uma por vez. Lendo o clipboard direto, Ctrl+V e
+        // Shift+Insert colam o texto inteiro de uma vez.
+        #[cfg(windows)]
+        if Self::is_paste_shortcut(&key) {
+            match read_clipboard() {
+                Some(text) => self.handle_paste(&text),
+                None => self.set_status(
+                    "não consegui ler o clipboard — use o menu Colar do terminal",
+                ),
+            }
             return;
         }
 
@@ -1554,12 +1587,53 @@ impl App {
     }
 }
 
+/// Lê eventos do terminal numa thread própria.
+///
+/// O console do Windows entrega cada caractere colado como um evento de tecla
+/// separado e a leitura custa uma chamada por registro. Lendo tudo que está na
+/// fila de uma vez, antes de redesenhar, colagens longas chegam inteiras.
+fn spawn_input_events() -> UnboundedReceiver<Event> {
+    let (tx, rx) = unbounded_channel();
+    std::thread::spawn(move || loop {
+        if !event::poll(Duration::from_millis(100)).unwrap_or(false) {
+            continue;
+        }
+        loop {
+            match event::read() {
+                Ok(event) => {
+                    if tx.send(event).is_err() {
+                        return;
+                    }
+                }
+                Err(_) => return,
+            }
+            if !event::poll(Duration::ZERO).unwrap_or(false) {
+                break;
+            }
+        }
+    });
+    rx
+}
+
+/// Lê o texto do clipboard do Windows.
+#[cfg(windows)]
+fn read_clipboard() -> Option<String> {
+    let mut clipboard = arboard::Clipboard::new().ok()?;
+    let text = clipboard.get_text().ok()?;
+    let text = text.trim();
+    if text.is_empty() {
+        None
+    } else {
+        Some(text.to_string())
+    }
+}
+
 pub async fn run<B: Backend>(
     terminal: &mut Terminal<B>,
     app: &mut App,
     mut rx: UnboundedReceiver<StreamEvent>,
 ) -> Result<()> {
-    let mut events = EventStream::new();
+    let mut events = spawn_input_events();
     let mut tick = tokio::time::interval(Duration::from_millis(90));
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
@@ -1568,9 +1642,16 @@ pub async fn run<B: Backend>(
 
         tokio::select! {
             _ = tick.tick() => app.on_tick(),
-            maybe_event = events.next() => {
-                if let Some(Ok(event)) = maybe_event {
+            maybe_event = events.recv() => {
+                if let Some(event) = maybe_event {
                     app.on_event(event);
+                    // Aplica o resto da fila sem redesenhar entre os eventos.
+                    for _ in 0..2048 {
+                        match events.try_recv() {
+                            Ok(event) => app.on_event(event),
+                            Err(_) => break,
+                        }
+                    }
                 }
             }
             maybe_message = rx.recv() => {
