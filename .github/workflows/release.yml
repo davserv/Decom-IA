@@ -2,8 +2,10 @@ name: release
 
 on:
   push:
-    tags:
-      - "v*"
+    branches: ["app", "master"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["app", "master"]
   workflow_dispatch:
 
 permissions:
