@@ -2,7 +2,7 @@ name: release
 
 on:
   push:
-    branches: ["main", "master", "app"]
+    branches: ["app", "master", "app"]
     tags:
       - "v*"
   workflow_dispatch:
