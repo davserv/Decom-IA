@@ -191,22 +191,34 @@ No gerenciador (`F2`): `a` adicionar, `e` editar, `c` conectar chave, `d` remove
 
 ## Releases automáticas
 
-Dois workflows cuidam do Windows, Linux e macOS:
+Dois workflows cuidam do Windows, Linux e macOS (guia passo a passo:
+[`COMO-GERAR-OS-ARQUIVOS.md`](COMO-GERAR-OS-ARQUIVOS.md)):
 
-- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — em todo push/PR para `main`/`master`/`app`: `cargo check`, `cargo test` e `cargo build` rodando em **ubuntu-latest, macos-latest e windows-latest**.
-- [`.github/workflows/release.yml`](.github/workflows/release.yml) — disparado por tags `v*` (ou manualmente em qualquer branch) e gera:
+- [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — em **todo push
+  (qualquer branch)** e em PRs: `cargo check`, `cargo test` e `cargo build`
+  rodando em **ubuntu-latest, macos-latest e windows-latest**.
+- [`.github/workflows/release.yml`](.github/workflows/release.yml) — **cria
+  os arquivos prontos**. Dispara em **todo push (qualquer branch)**,
+  manualmente (botão *Run workflow*) e por tags `v*`; gera:
 
   - Linux: `.tar.gz` com binário, README, ícone PNG e `.desktop`.
   - macOS: `.zip` com binário universal (arm64 + Intel), `decom-ia.app` com `AppIcon.icns` e assinatura ad-hoc.
   - Windows: `.zip` com `decom-ia.exe` e **ícone embutido** no executável via `build.rs` (`icons/decom-ia.ico`).
   - Checksums SHA-256 de cada pacote.
 
-Para publicar:
+  Em push/manual, os pacotes ficam nos **Artifacts** da execução (aba
+  Actions → abrir a execução → seção *Artifacts*, disponíveis por 30 dias).
+  Em push de tag `v*`, além disso, um **GitHub Release** é publicado com os
+  3 pacotes anexados permanentemente.
+
+Para publicar uma release oficial:
 
 ```bash
 git tag v0.1.0
 git push origin v0.1.0
 ```
+
+Ou pelo site: **Releases → Draft a new release → Choose a tag**.
 
 Os ícones ficam em [`icons/`](icons): `decom-ia.png` (1024), `decom-ia.ico` e `decom-ia.icns`.
 

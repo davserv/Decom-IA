@@ -1,10 +1,24 @@
 name: release
 
+# GERA OS ARQUIVOS PRONTOS (o "release.yml" é quem cria os pacotes).
+#
+# Quando roda:
+#   - TODO push (qualquer branch)  -> gera os 3 pacotes e guarda em "Artifacts"
+#   - Manualmente (aba Actions -> release -> "Run workflow")
+#   - Push de tag v* (ex.: v0.1.0) -> além dos pacotes, publica um GitHub
+#     Release oficial com os arquivos anexados (permanentemente).
+#
+# Onde ficam os arquivos: na página da execução
+# (github.com/USUARIO/REPO/actions -> clique na execução -> seção "Artifacts"
+# no final da página) ficam: windows-x86_64, macos-universal, linux-x86_64.
 on:
   push:
+<<<<<<< HEAD
+=======
     branches: ["app", "master", "app"]
     tags:
       - "v*"
+>>>>>>> fd1b8211cd871079790bcfc83d3082a52cc04d21
   workflow_dispatch:
 
 permissions:
@@ -31,7 +45,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Compilar
-        run: cargo build --release --locked --target x86_64-unknown-linux-gnu
+        run: cargo build --release --target x86_64-unknown-linux-gnu
 
       - name: Empacotar
         shell: bash
@@ -40,13 +54,13 @@ jobs:
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             version="${GITHUB_REF_NAME#v}"
           else
-            # Execução manual ou por push: usa a versão do Cargo.toml.
+            # Push em branch ou execução manual: usa a versão do Cargo.toml.
             version="$(grep -m1 '^version =' Cargo.toml | cut -d'"' -f2)"
           fi
           name="decom-ia-${version}-linux-x86_64"
           mkdir -p "dist/${name}"
           install -m 755 target/x86_64-unknown-linux-gnu/release/decom-ia "dist/${name}/decom-ia"
-          # README/LICENSE são opcionais: não quebram a release se faltarem.
+          # README/LICENSE são opcionais: não quebram o pacote se faltarem.
           for file in README.md LICENSE.txt; do
             if [ -f "$file" ]; then
               install -m 644 "$file" "dist/${name}/"
@@ -58,12 +72,14 @@ jobs:
           install -m 644 packaging/decom-ia.desktop "dist/${name}/decom-ia.desktop"
           tar -C dist -czf "dist/${name}.tar.gz" "${name}"
           (cd dist && sha256sum "${name}.tar.gz" > "${name}.tar.gz.sha256")
+          echo "::notice title=Linux OK::Pacote gerado: ${name}.tar.gz"
 
       - uses: actions/upload-artifact@v7
         with:
           name: linux-x86_64
           path: dist/*
           if-no-files-found: error
+          retention-days: 30
 
   macos:
     name: macOS universal
@@ -79,8 +95,8 @@ jobs:
 
       - name: Compilar (arm64 + Intel)
         run: |
-          cargo build --release --locked --target aarch64-apple-darwin
-          cargo build --release --locked --target x86_64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin
+          cargo build --release --target x86_64-apple-darwin
 
       - name: Montar .app universal
         shell: bash
@@ -137,12 +153,14 @@ jobs:
 
           ditto -c -k --sequesterRsrc --keepParent "${stage}" "dist/${name}.zip"
           (cd dist && shasum -a 256 "${name}.zip" > "${name}.zip.sha256")
+          echo "::notice title=macOS OK::Pacote gerado: ${name}.zip"
 
       - uses: actions/upload-artifact@v7
         with:
           name: macos-universal
           path: dist/*
           if-no-files-found: error
+          retention-days: 30
 
   windows:
     name: Windows x86_64
@@ -157,7 +175,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
 
       - name: Compilar (ícone embutido via build.rs)
-        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+        run: cargo build --release --target x86_64-pc-windows-msvc
 
       - name: Empacotar
         shell: pwsh
@@ -165,14 +183,14 @@ jobs:
           if ($env:GITHUB_REF -like 'refs/tags/*') {
             $version = $env:GITHUB_REF_NAME -replace '^v', ''
           } else {
-            # Execução manual ou por push: usa a versão do Cargo.toml.
+            # Push em branch ou execução manual: usa a versão do Cargo.toml.
             $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
           }
           $name = "decom-ia-$version-windows-x86_64"
           $stage = "dist/$name"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item "target/x86_64-pc-windows-msvc/release/decom-ia.exe" $stage
-          # README/LICENSE/ícone são opcionais: não quebram a release se faltarem.
+          # README/LICENSE/ícone são opcionais: não quebram o pacote se faltarem.
           foreach ($file in @('README.md', 'LICENSE.txt', 'icons/decom-ia.ico')) {
             if (Test-Path -LiteralPath $file) {
               Copy-Item -LiteralPath $file -Destination $stage
@@ -183,12 +201,50 @@ jobs:
           Compress-Archive -Path $stage -DestinationPath "dist/$name.zip" -Force
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  ${name}.zip" | Out-File -Encoding ascii "dist/${name}.zip.sha256"
+          Write-Host "::notice title=Windows OK::Pacote gerado: $name.zip"
 
       - uses: actions/upload-artifact@v7
         with:
           name: windows-x86_64
           path: dist/*
           if-no-files-found: error
+          retention-days: 30
+
+  # Execução por push/manual: escreve um resumo na página da execução
+  # apontando exatamente onde baixar os arquivos gerados.
+  resumo:
+    name: Resumo — onde baixar os arquivos
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Escrever resumo
+        shell: bash
+        run: |
+          cat > "$GITHUB_STEP_SUMMARY" <<'EOF'
+          ## ✅ Arquivos gerados nos três sistemas
+
+          Os pacotes estão na seção **Artifacts** (final desta página):
+
+          | Artifact | Conteúdo |
+          | --- | --- |
+          | `windows-x86_64` | `decom-ia-<versão>-windows-x86_64.zip` + SHA-256 |
+          | `macos-universal` | `decom-ia-<versão>-macos-universal.zip` + SHA-256 |
+          | `linux-x86_64` | `decom-ia-<versão>-linux-x86_64.tar.gz` + SHA-256 |
+
+          Os artifacts ficam disponíveis por 30 dias.
+
+          ### Publicar uma release oficial (arquivos permanentes)
+          Crie uma tag `v*` (ex.: `v0.1.0`) — pelo site: **Releases → Draft a new
+          release → Choose a tag**, digite `v0.1.0`, publique — ou pelo terminal:
+
+          ```bash
+          git tag v0.1.0
+          git push origin v0.1.0
+          ```
+
+          O workflow `release` roda de novo e anexa os 3 pacotes à release.
+          EOF
 
   publish:
     name: Publicar release

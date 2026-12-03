@@ -54,6 +54,45 @@
    workflows dentro de `.github/workflows/`; a cópia solta (com versões
    antigas das actions) não fazia nada e só confundia a manutenção.
 
+## GitHub Actions — ajuste funcional (2ª rodada)
+
+**Sintoma relatado:** "o Actions roda, fica verde, mas não cria os
+arquivos". A execução visível era do workflow de teste antigo ("Matrix
+test"), disparado só por pull request — ele nunca gera pacotes, e o
+`release.yml` (que gera) não estava no repositório.
+
+1. **Gatilhos sem armadilha de branch:** ambos os workflows agora disparam
+   em **todo push, de qualquer branch** (antes: só `main`/`master`/`app` —
+   se a branch padrão tivesse outro nome, o workflow nunca rodava por push).
+   Continuam aceitando `workflow_dispatch` (botão *Run workflow*) e tags
+   `v*` (que publicam release).
+2. **Sem `--locked`:** `cargo build`/`test` não travam mais se o
+   `Cargo.lock` ficar desalinhado do `Cargo.toml` (o cargo ajusta o lock
+   sozinho no CI).
+3. **Job "Resumo" novo:** em execuções por push/manual, um job final
+   escreve na aba *Summary* da execução a tabela de onde baixar cada
+   pacote (seção **Artifacts**) e como publicar uma release por tag.
+4. **Avisos nos logs:** cada empacotamento emite `::notice` com o nome do
+   pacote gerado.
+5. **`retention-days: 30`** nos artifacts (antes: padrão de 90 dias).
+6. **Versões das actions conferidas** contra as releases oficiais:
+   `actions/checkout@v7`, `actions/upload-artifact@v7`,
+   `actions/download-artifact@v8`, `softprops/action-gh-release@v3`,
+   `dtolnay/rust-toolchain@stable`, `Swatinem/rust-cache@v2` — todas
+   vigentes; nada de versão inexistente quebra o workflow na etapa de
+   checkout/upload.
+7. **Validação local:** os scripts de empacotamento do `release.yml` foram
+   executados aqui (Linux) com os dois cenários — push em branch (versão do
+   `Cargo.toml`) e tag `v0.2.3` (versão da tag) — confirmando pacote,
+   checksum SHA-256, permissões e conteúdo; o template do `Info.plist` do
+   macOS foi validado como plist/XML correto.
+8. **Guia novo:** [`COMO-GERAR-OS-ARQUIVOS.md`](COMO-GERAR-OS-ARQUIVOS.md)
+   explica os 3 jeitos de gerar/baixar os arquivos, como colocar os
+   workflows pelo site (evitando o problema da pasta `.github` oculta ao
+   copiar do zip no Windows), solução dos erros comuns e a regra de que o
+   GitHub só lê `.github/workflows/` da raiz (a cópia dentro de
+   `brecape/1.1/` é ignorada).
+
 ## Organização
 
 - `.gitignore` criado (o conteúdo antigo estava em `gitignore.txt`, que o Git
