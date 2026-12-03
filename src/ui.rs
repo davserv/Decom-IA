@@ -679,6 +679,7 @@ fn draw_onboarding(frame: &mut Frame, area: Rect, cursor: usize) {
     let options = [
         "Conectar uma API com chave (Groq, Gemini, OpenAI...)",
         "Usar Ollama local (sem chave)",
+        "Usar llamafile local (sem chave)",
         "Configurar depois",
     ];
     for (index, option) in options.iter().enumerate() {

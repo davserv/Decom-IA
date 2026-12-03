@@ -31,7 +31,7 @@ impl Tier {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ApiFlavor {
-    /// /chat/completions (OpenAI, Groq, OpenRouter, Mistral, DeepSeek, Ollama, Cerebras...)
+    /// /chat/completions (OpenAI, Groq, OpenRouter, Mistral, DeepSeek, Ollama,llamafile, Cerebras...)
     Openai,
     /// /messages (Anthropic)
     Anthropic,
@@ -79,6 +79,7 @@ pub struct Provider {
     pub models: Vec<String>,
     pub tier: Tier,
     /// Alguns provedores locais (ex.: Ollama) não exigem chave.
+    /// Alguns provedores locais (ex.: llamafile) não exigem chave.
     #[serde(default = "default_true")]
     pub requires_key: bool,
     #[serde(default = "default_true")]
