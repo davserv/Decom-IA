@@ -3,9 +3,8 @@ name: release
 on:
   push:
     branches: ["app", "master"]
-    tags: ["v*"]
-  pull_request:
-    branches: ["app", "master"]
+    tags:
+      - "v*"
   workflow_dispatch:
 
 permissions:
@@ -38,11 +37,23 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            # Execução manual (workflow_dispatch): usa a versão do Cargo.toml.
+            version="$(grep -m1 '^version =' Cargo.toml | cut -d'"' -f2)"
+          fi
           name="decom-ia-${version}-linux-x86_64"
           mkdir -p "dist/${name}"
           install -m 755 target/x86_64-unknown-linux-gnu/release/decom-ia "dist/${name}/decom-ia"
-          install -m 644 README.md LICENSE "dist/${name}/"
+          # README/LICENSE são opcionais: não quebram a release se faltarem.
+          for file in README.md LICENSE; do
+            if [ -f "$file" ]; then
+              install -m 644 "$file" "dist/${name}/"
+            else
+              echo "::warning title=Arquivo ausente::${file} não está no repositório"
+            fi
+          done
           install -m 644 icons/decom-ia.png "dist/${name}/decom-ia.png"
           install -m 644 packaging/decom-ia.desktop "dist/${name}/decom-ia.desktop"
           tar -C dist -czf "dist/${name}.tar.gz" "${name}"
@@ -75,7 +86,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#v}"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(grep -m1 '^version =' Cargo.toml | cut -d'"' -f2)"
+          fi
           name="decom-ia-${version}-macos-universal"
           stage="dist/${name}"
           app="${stage}/decom-ia.app"
@@ -112,7 +127,13 @@ jobs:
           # Binário avulso para uso direto no terminal.
           cp "${app}/Contents/MacOS/decom-ia" "${stage}/decom-ia"
           chmod +x "${stage}/decom-ia"
-          cp README.md LICENSE "${stage}/"
+          for file in README.md LICENSE; do
+            if [ -f "$file" ]; then
+              cp "$file" "${stage}/"
+            else
+              echo "::warning title=Arquivo ausente::${file} não está no repositório"
+            fi
+          done
 
           ditto -c -k --sequesterRsrc --keepParent "${stage}" "dist/${name}.zip"
           (cd dist && shasum -a 256 "${name}.zip" > "${name}.zip.sha256")
@@ -141,12 +162,24 @@ jobs:
       - name: Empacotar
         shell: pwsh
         run: |
-          $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          if ($env:GITHUB_REF -like 'refs/tags/*') {
+            $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          } else {
+            # Execução manual (workflow_dispatch): usa a versão do Cargo.toml.
+            $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          }
           $name = "decom-ia-$version-windows-x86_64"
           $stage = "dist/$name"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item "target/x86_64-pc-windows-msvc/release/decom-ia.exe" $stage
-          Copy-Item README.md, LICENSE, "icons/decom-ia.ico" $stage
+          # README/LICENSE/ícone são opcionais: não quebram a release se faltarem.
+          foreach ($file in @('README.md', 'LICENSE', 'icons/decom-ia.ico')) {
+            if (Test-Path -LiteralPath $file) {
+              Copy-Item -LiteralPath $file -Destination $stage
+            } else {
+              Write-Warning "$file não está no repositório"
+            }
+          }
           Compress-Archive -Path $stage -DestinationPath "dist/$name.zip"
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
           "$hash  ${name}.zip" | Out-File -Encoding ascii "dist/${name}.zip.sha256"
