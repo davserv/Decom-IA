@@ -196,6 +196,7 @@ pub fn default_providers() -> Vec<Provider> {
             ],
         )
         .with_note("Modelos ':free' não custam nada; também dá acesso a modelos pagos."),
+        
         provider(
             "Google Gemini",
             ApiFlavor::Gemini,

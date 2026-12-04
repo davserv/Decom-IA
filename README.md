@@ -20,7 +20,7 @@ Feito em Rust, com streaming de respostas, troca rápida de provedor/modelo e um
 ## Recursos
 
 - **9 provedores pré-configurados**, com etiqueta `GRÁTIS` ou `PAGO`:
-  Ollama (local), Groq, OpenRouter, Google Gemini, Cerebras, Mistral, OpenAI, Anthropic e DeepSeek.
+  Ollama (local), Groq, OpenRouter, Google Gemini, fireworks, Mistral, OpenAI, Anthropic e DeepSeek.
 - **Três formatos de API**: OpenAI-compatível (`/chat/completions`), Anthropic (`/messages`) e Gemini (`streamGenerateContent`).
 - **Streaming em tempo real** das respostas, com cancelamento por `Esc`.
 - **Código em formato próprio**: os blocos que a IA responde aparecem com cabeçalho (`┌─ código · js`), régua lateral e rodapé (`╰─ fim do código · N linhas`).
@@ -112,7 +112,7 @@ export OPENAI_API_KEY="..."
 export ANTHROPIC_API_KEY="..."
 export DEEPSEEK_API_KEY="..."
 export MISTRAL_API_KEY="..."
-export CEREBRAS_API_KEY="..."
+export FIREWORKS_API_KEY="..."
 ```
 
 No Windows (PowerShell), apenas na sessão atual:

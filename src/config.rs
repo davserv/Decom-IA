@@ -31,7 +31,7 @@ impl Tier {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ApiFlavor {
-    /// /chat/completions (OpenAI, Groq, OpenRouter, Mistral, DeepSeek, Ollama,llamafile, Cerebras...)
+    /// /chat/completions (OpenAI, Groq, OpenRouter, Mistral, DeepSeek, Ollama, llamafile, fireworks...)
     Openai,
     /// /messages (Anthropic)
     Anthropic,
@@ -150,6 +150,7 @@ fn provider(
 /// Provedores pré-configurados. O usuário pode editar, desabilitar ou adicionar outros.
 pub fn default_providers() -> Vec<Provider> {
     vec![
+
         provider(
             "Ollama (local)",
             ApiFlavor::Openai,
@@ -171,6 +172,53 @@ pub fn default_providers() -> Vec<Provider> {
         .with_note("Roda na sua máquina, sem custo e sem chave. Inicie com `llamafile serve`."),
 
         provider(
+            "OpenRouter",
+            ApiFlavor::Openai,
+            "https://openrouter.ai/api/v1",
+            Tier::Free,
+            Some("OPENROUTER_API_KEY"),
+            &[
+                "nvidia/nemotron-3-ultra-550b-a55b:free",
+                "google/gemma-4-31b-it:free",
+            ],
+        )
+        .with_note("Modelos ':free' não custam nada; também dá acesso a modelos pagos."),
+
+        provider(
+            "Google Gemini",
+            ApiFlavor::Gemini,
+            "https://generativelanguage.googleapis.com/v1beta",
+            Tier::Free,
+            Some("GEMINI_API_KEY"),
+            &["gemini-4-hydrogen", "gemini-1.5-flash", "gemini-1.5-pro"],
+        )
+        .with_note("Camada gratuita disponível no Google AI Studio."),
+
+        provider(
+            "Fireworks",
+            ApiFlavor::Openai,
+            "https://api.fireworks.ai/inference/v1",
+            Tier::Free,
+            Some("FIREWORKS_API_KEY"),
+            &["accounts/fireworks/models/qwen4-max", "accounts/fireworks/models/codegemma-2b"],
+        )
+        .with_note("Inferência extremamente rápida, com camada gratuita."),
+
+        provider(
+            "Cline",
+            ApiFlavor::Openai,
+            "https://api.cline.bot/api/v1",
+            Tier::Free,
+            Some("CLINE_API_KEY"),
+            &[
+                "minimax/minimax-m2.5",
+                "anthropic/claude-sonnet-4-6",
+                "deepseek/deepseek-chat",
+            ],
+        )
+        .with_note("Plano gratuito generoso e respostas muito rápidas."),
+
+        provider(
             "Groq",
             ApiFlavor::Openai,
             "https://api.groq.com/openai/v1",
@@ -183,36 +231,7 @@ pub fn default_providers() -> Vec<Provider> {
             ],
         )
         .with_note("Plano gratuito generoso e respostas muito rápidas."),
-        provider(
-            "OpenRouter",
-            ApiFlavor::Openai,
-            "https://openrouter.ai/api/v1",
-            Tier::Free,
-            Some("OPENROUTER_API_KEY"),
-            &[
-                "meta-llama/llama-3.3-70b-instruct:free",
-                "google/gemini-2.0-flash-exp:free",
-            ],
-        )
-        .with_note("Modelos ':free' não custam nada; também dá acesso a modelos pagos."),
-        provider(
-            "Google Gemini",
-            ApiFlavor::Gemini,
-            "https://generativelanguage.googleapis.com/v1beta",
-            Tier::Free,
-            Some("GEMINI_API_KEY"),
-            &["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro"],
-        )
-        .with_note("Camada gratuita disponível no Google AI Studio."),
-        provider(
-            "Cerebras",
-            ApiFlavor::Openai,
-            "https://api.cerebras.ai/v1",
-            Tier::Free,
-            Some("CEREBRAS_API_KEY"),
-            &["llama3.1-8b", "llama-3.3-70b"],
-        )
-        .with_note("Inferência extremamente rápida, com camada gratuita."),
+
         provider(
             "Mistral",
             ApiFlavor::Openai,
@@ -222,6 +241,7 @@ pub fn default_providers() -> Vec<Provider> {
             &["mistral-small-latest", "open-mistral-nemo"],
         )
         .with_note("Camada gratuita para testes."),
+
         provider(
             "OpenAI",
             ApiFlavor::Openai,
@@ -230,6 +250,7 @@ pub fn default_providers() -> Vec<Provider> {
             Some("OPENAI_API_KEY"),
             &["gpt-4o-mini", "gpt-4o", "o3-mini"],
         ),
+
         provider(
             "Anthropic",
             ApiFlavor::Anthropic,
@@ -238,6 +259,7 @@ pub fn default_providers() -> Vec<Provider> {
             Some("ANTHROPIC_API_KEY"),
             &["claude-sonnet-4-5", "claude-haiku-4-5"],
         ),
+
         provider(
             "DeepSeek",
             ApiFlavor::Openai,
@@ -245,6 +267,15 @@ pub fn default_providers() -> Vec<Provider> {
             Tier::Paid,
             Some("DEEPSEEK_API_KEY"),
             &["deepseek-chat", "deepseek-reasoner"],
+        ),
+
+        provider(
+            "Z.ai GLM-5",
+            ApiFlavor::Openai,
+            "https://api.z.ai/api/paas/v4",
+            Tier::Paid,
+            Some("GLM_API_KEY"),
+            &["glm-5.4", "glm-5.3-flash"],
         ),
     ]
 }
