@@ -1,5 +1,6 @@
 mod app;
-mod codeblock;
+mod clipboard;
+mod codes;
 mod config;
 mod provider;
 mod ui;

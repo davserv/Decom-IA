@@ -93,47 +93,76 @@ test"), disparado só por pull request — ele nunca gera pacotes, e o
    GitHub só lê `.github/workflows/` da raiz (a cópia dentro de
    `brecape/1.1/` é ignorada).
 
-## Código gerado pela IA — formato `code` e salvamento em arquivo
+## Copiar e salvar o código gerado pela IA (3ª rodada)
 
-Pedido: "quando a gente pede para criar código, deixar as partes de código no
-formato code, ou gerar um arquivo que dá para editar dentro da máquina".
+**Sintoma relatado:** "não estou conseguindo selecionar para copiar os
+códigos nas conversas" — e, antes, o pedido de que o código apareça em
+formato próprio e que dê para virar um arquivo editável na máquina.
 
-1. **Moldura de código no chat (`src/ui.rs` + novo `src/codeblock.rs`).**
-   As respostas agora são divididas em prosa e blocos ```` ```lang ````
-   — inclusive durante o streaming: o último bloco aparece como
-   "recebendo…" até chegar a cerca de fechamento. Cada bloco ganha moldura
-   própria (`┌─ código · rust ─`), cor de texto dedicada e **indentação
-   preservada**: o quebra de linha do código é por caracteres
-   (`wrap_code_line`), porque o `wrap_text` comum colapsava os espaços do
-   início e estragava a indentação. `` `código` `` inline no meio da prosa
-   também ganha destaque.
+**Causa:** o decom-ia é um app de terminal em modo raw + tela alternativa.
+Nesse modo o terminal **desativa a seleção com o mouse** (no console
+clássico do Windows a seleção QuickEdit é suspensa enquanto o app roda; no
+Windows Terminal funciona, mas copiar a tela renderizada traz quebras de
+linha, régua e cores junto). Selecionar texto não é o caminho — o app
+precisa oferecer copiar/salvar por dentro.
 
-2. **Salvar o código em arquivos editáveis (`src/app.rs`).**
-   - `Ctrl+S` ou `/save [nome]` salvam os blocos da última resposta (ou do
-     streaming em andamento) como arquivos reais no disco;
-   - a extensão é deduzida da linguagem do bloco (`codeblock::lang_extension`,
-     mais de 30 linguagens mapeadas: `rust`→`.rs`, `python`→`.py`,
-     `javascript`→`.js`, `bash`→`.sh`, `powershell`→`.ps1`, etc.;
-     desconhecidas viram `.txt`);
-   - vários blocos viram `nome-1.ext`, `nome-2.ext`, …; com `/save` é aceito
-     caminho com pasta (`/save projeto/src/main.rs`) e a pasta é criada se
-     não existir;
-   - a conversa registra o **caminho absoluto** de cada arquivo (no Windows o
-     prefixo `\\?\` do `canonicalize` é removido para facilitar copiar/abrir);
-   - as notas do chat agora distinguem erro (`⚠ erro`), sucesso (`✔ ok`) e
-     aviso (`⚠ aviso`) por cor.
+1. **Blocos de código com formato próprio (`src/ui.rs`, `src/codes.rs`).**
+   As respostas em Markdown são divididas em texto e código: cada bloco
+   aparece com cabeçalho (`┌─ código · js`), régua lateral `│`, rodapé
+   (`╰─ fim do código · N linhas`) e marcador `gerando…` enquanto a resposta
+   ainda está sendo transmitida. As linhas de código não são re-quebradas:
+   o que passa da largura do painel é recortado só na tela — copiar e salvar
+   usam sempre o código ORIGINAL, nunca as linhas renderizadas.
 
-3. **Testes**: 12 testes novos — parser de blocos (fechado, aberto, sem
-   linguagem, CRLF, cercas indentadas, vários blocos), mapa de extensões,
-   quebra de linha do código, nomes de arquivo e um teste de integração que
-   executa o salvamento de ponta a ponta (dois blocos → duas pastas/extensões
-   certas → conteúdo exato; resposta sem código → nada criado). Suíte:
-   **29 testes passando**; `cargo build --release` (o mesmo comando do CI,
-   com LTO) compilando.
+2. **`Ctrl+Y` — copia o último código gerado.** Copia direto para a área de
+   transferência do sistema (arboard, já usada para colar a chave no
+   Windows, agora também no Linux/macOS) com repetição de ~0,75 s contra
+   contenção de clipboard. Status mostra "código copiado · N linhas — cole
+   com Ctrl+V".
 
-4. **Docs**: README com a seção "Código gerado pela IA", `Ctrl+S` na tabela
-   de atalhos e `/save` na lista de comandos; a ajuda do app (`F1`) e a lista
-   de provedores pré-configurados (agora com Cline e Fireworks) atualizadas.
+3. **Fallback OSC 52 (`src/clipboard.rs`).** Se o clipboard nativo falhar
+   (sessão Wayland sem XWayland, acesso via SSH, ambiente sem serviço de
+   clipboard), o app envia a sequência de escape OSC 52 para o PRÓPRIO
+   terminal guardar o texto (Windows Terminal, WezTerm, kitty, alacritty,
+   foot, tmux). Codificação Base64 própria, testada contra os vetores da
+   RFC 4648. Se as duas rotas falharem, o status sugere `/salvar`.
+
+4. **`Ctrl+G` / `/codigo` — lista de códigos da conversa.** Modal novo
+   ("códigos da conversa") lista todos os blocos (usuário + IA + streaming)
+   com número, linguagem, contagem de linhas, prévia da primeira linha e
+   marcação `gerando…` para blocos incompletos. Atalhos: `↑/↓` escolher,
+   `Enter`/`c` copiar, `s` salvar em arquivo, `Esc` fechar. Abre no último
+   bloco — o caso mais comum é copiar o código que acabou de chegar.
+
+5. **`/salvar [n] arquivo` e `s` no modal — código vira arquivo editável.**
+   Grava o bloco em arquivo na pasta atual do terminal (nome sugerido
+   `codigo-N.ext`, com extensão deduzida da linguagem: js, py, rs, html,
+   json, sh, ps1, ts… 30 mapeamentos + fallback `.txt`). O status mostra o
+   caminho completo; o arquivo abre em qualquer editor — é o "build que dá
+   para editar dentro da máquina". Formas aceitas: `/salvar` (último bloco,
+   nome sugerido), `/salvar 2 pagina.html`, `/salvar pagina.html` (último),
+   `/salvar 2` (nome sugerido do bloco 2). `/copiar [n]` copia o bloco n
+   (sem número: o último).
+
+6. **Blocos colados pelo usuário também contam:** código que veio no prompt
+   (```...) pode ser re-copiado com `Ctrl+Y`/`/copiar` sem rolar a tela.
+
+7. **Interface:** rodapé passou a anunciar `Ctrl+Y copiar código` e
+   `Ctrl+G ver códigos` (e dentro do streaming), a ajuda (F1) ganhou as
+   novas teclas e comandos, e a tela de boas-vindas cita o passo 5
+   ("Copie o código gerado com Ctrl+Y ou salve com /salvar").
+
+8. **Testes (45 no total, `cargo test`):** parser de fences (linguagem,
+   indentação, blocos múltiplos, fence aberto, linhas vazias), extensões,
+   nome sugerido, base64 (vetores RFC 4648 + UTF-8) e **renderização real
+   com `TestBackend`** do ratatui: bloco desenhado com cabeçalho/régua/
+   rodapé, streaming, modais CodePicker/CodeSave, terminal estreito sem
+   pânico, `/salvar` escrevendo o arquivo com o código original e mensagens
+   de erro corretas. `cargo check --all-targets` sem erros nem warnings;
+   `cargo build --release` também compilado nesta máquina.
+
+9. **Versão 0.1.1** (`Cargo.toml`/`Cargo.lock`) para diferenciar a nova
+   build; nada nos workflows precisou mudar.
 
 ## Organização
 

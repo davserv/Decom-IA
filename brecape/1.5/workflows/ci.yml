@@ -1,0 +1,35 @@
+name: ci
+
+# Roda em QUALQUER push (qualquer branch), em PRs e também manualmente
+# (botão "Run workflow" na aba Actions). Testes nos três sistemas.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Verificar compilação
+        run: cargo check --all-targets
+
+      - name: Testes
+        run: cargo test
+
+      - name: Compilar (debug)
+        run: cargo build

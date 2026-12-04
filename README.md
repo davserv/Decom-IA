@@ -20,15 +20,15 @@ Feito em Rust, com streaming de respostas, troca rápida de provedor/modelo e um
 ## Recursos
 
 - **9 provedores pré-configurados**, com etiqueta `GRÁTIS` ou `PAGO`:
-  Ollama (local), Cline, OpenRouter, Google Gemini, Fireworks, Mistral, OpenAI, Anthropic e DeepSeek.
+  Ollama (local), Groq, OpenRouter, Google Gemini, Cerebras, Mistral, OpenAI, Anthropic e DeepSeek.
 - **Três formatos de API**: OpenAI-compatível (`/chat/completions`), Anthropic (`/messages`) e Gemini (`streamGenerateContent`).
 - **Streaming em tempo real** das respostas, com cancelamento por `Esc`.
-- **Código com formato próprio**: os blocos ```` ``` ```` das respostas aparecem em
-  moldura destacada com a linguagem, e `Ctrl+S` / `/save` salva cada bloco como
-  arquivo editável na máquina (extensão correta por linguagem).
+- **Código em formato próprio**: os blocos que a IA responde aparecem com cabeçalho (`┌─ código · js`), régua lateral e rodapé (`╰─ fim do código · N linhas`).
+- **Copiar código sem depender da seleção do terminal**: `Ctrl+Y` copia o último código gerado direto para a área de transferência (clipboard nativo; se indisponível, via OSC 52) e `Ctrl+G` abre a lista de todos os códigos da conversa.
+- **Salvar código como arquivo**: `/salvar [n] arquivo` grava qualquer bloco em um arquivo editável na máquina, com extensão deduzida da linguagem (`codigo-1.js`, `codigo-2.py`…).
 - **Gerenciamento dentro do app** (`F2`): adicionar, editar, habilitar/desabilitar, remover e ativar provedores — além de escolher o modelo (`F3`).
 - **Chaves por variável de ambiente** (recomendado) ou direto na configuração.
-- **Comandos rápidos**: `/new`, `/providers`, `/provider`, `/model`, `/models`, `/export`, `/save`, `/help`.
+- **Comandos rápidos**: `/new`, `/providers`, `/provider`, `/model`, `/models`, `/codigo`, `/copiar`, `/salvar`, `/export`, `/help`.
 - **Teste de conexão**: ao salvar a chave, o app consulta a API e só grava se ela responder.
 - **Modelos da API**: `/models` busca a lista real de modelos e permite escolher um.
 - **Exportação da conversa** para Markdown.
@@ -137,6 +137,30 @@ A chave digitada no app (`Ctrl+K`/`F2`) tem prioridade; a variável de ambiente 
 
 > Ollama roda localmente e não exige chave: inicie com `ollama serve` e selecione um modelo já baixado.
 
+### Copiar e salvar o código que a IA gerar
+
+Código de terminal não é selecionável como numa página: em modo de tela
+alternativa o console suspende a seleção com o mouse. Por isso o decom-ia
+copia o código por dentro — sempre o texto original, sem as quebras da tela:
+
+1. Peça o código à IA normalmente. Ele aparece num bloco com cabeçalho
+   `┌─ código · js`, régua `│` e rodapé `╰─ fim do código · N linhas`.
+2. **Copiar**: `Ctrl+Y` copia o último código; cole em qualquer lugar com
+   `Ctrl+V`. Vários códigos? `Ctrl+G` (ou `/codigo`) abre a lista de todos
+   os blocos da conversa — `↑/↓` escolhe, `Enter`/`c` copia, `Esc` fecha.
+3. **Salvar como arquivo editável**: `/salvar 2 pagina.html` grava o bloco
+   nº 2 nesse arquivo; `/salvar` sozinho usa o último bloco com nome
+   sugerido (`codigo-1.js`, extensão conforme a linguagem). No modal
+   (`Ctrl+G`), a tecla `s` faz o mesmo. O status mostra o caminho completo
+   do arquivo criado — abra no VS Code, no Bloco de Notas, em qualquer
+   editor.
+4. `/copiar [n]` copia o bloco nº n (sem número, o último) pelo comando.
+
+> Se o terminal não repassar o clipboard (casos raros: Wayland sem XWayland,
+> SSH sem suporte), o copiar cai automaticamente para a sequência OSC 52
+> (suportada pelo Windows Terminal, WezTerm, kitty, alacritty, foot, tmux).
+> Não funcionou? `/salvar` grava o código em arquivo sem depender de clipboard.
+
 ### Exemplo de config
 
 ```toml
@@ -159,30 +183,6 @@ enabled = true
 
 Para adicionar um provedor novo, use `F2` → `a` ou acrescente um bloco `[[providers]]`. Formatos aceitos em `flavor`: `openai`, `anthropic`, `gemini`.
 
-## Código gerado pela IA
-
-Quando a resposta traz código (blocos ```` ```linguagem ````), o app mostra cada
-bloco em uma **moldura destacada** — `código · rust`, `código · python`, etc. —
-com a indentação preservada, inclusive enquanto a resposta está em streaming
-(o rodapé do bloco indica "recebendo…" até chegar a cerca de fechamento).
-`` `código` `` inline no meio da prosa também ganha destaque.
-
-Para editar o código na sua máquina, salve o bloco em arquivo:
-
-- **`Ctrl+S`** — salva todos os blocos da última resposta com nomes
-  automáticos (`decom-ia-codigo-<segundos>-1.rs`, `-2.py`, …) na pasta onde o
-  app foi iniciado.
-- **`/save nome.ext`** — salva com o nome que você escolher:
-  - um bloco só → `nome.ext` exatamente;
-  - vários blocos → `nome-1.ext`, `nome-2.ext`, …;
-  - sem extensão no nome → o app deduz pela linguagem do bloco
-    (`rust`→`.rs`, `python`→`.py`, `javascript`→`.js`, `bash`→`.sh`, …);
-  - aceita caminho com pasta (`/save projeto/src/main.rs`).
-
-Depois de salvar, a conversa registra o **caminho absoluto** de cada arquivo —
-é só abrir no seu editor. Bloco ainda em streaming também pode ser salvo (é
-gravado o pedaço recebido até então).
-
 ## Atalhos
 
 | Tecla | Ação |
@@ -197,11 +197,14 @@ gravado o pedaço recebido até então).
 | `Esc` | cancelar resposta / fechar modal / limpar entrada |
 | `Ctrl+N` | nova conversa |
 | `Ctrl+E` | exportar conversa em Markdown |
-| `Ctrl+S` | salvar os blocos de código da resposta em arquivos |
+| `Ctrl+Y` | copiar o último código gerado |
+| `Ctrl+G` | listar os códigos da conversa (copiar/salvar) |
 | `Ctrl+U` / `Ctrl+W` | limpar entrada / apagar palavra |
 | `Ctrl+C` | sair |
 
 No gerenciador (`F2`): `a` adicionar, `e` editar, `c` conectar chave, `d` remover, `espaço` habilitar/desabilitar, `Enter` ativar.
+
+Na lista de códigos (`Ctrl+G`): `↑/↓` escolher, `Enter`/`c` copiar, `s` salvar em arquivo, `Esc` fechar.
 
 ## Comandos
 
@@ -213,8 +216,10 @@ No gerenciador (`F2`): `a` adicionar, `e` editar, `c` conectar chave, `d` remove
 /connect [provedor]    conecta ou troca a chave de API
 /model <nome>          define o modelo
 /models                busca os modelos disponíveis na API do provedor
+/codigo                lista os códigos da conversa (copiar/salvar)
+/copiar [n]            copia o código nº n para o clipboard (padrão: o último)
+/salvar [n] arquivo    salva o código como arquivo editável (ex.: /salvar 2 pagina.html)
 /export [arquivo]      exporta a conversa em Markdown
-/save [arquivo]        salva os blocos de código em arquivos editáveis
 /quit                  sai
 ```
 
@@ -259,7 +264,7 @@ cargo test
 cargo run
 ```
 
-Testes cobrem normalização de configuração, presets e parsing dos eventos SSE dos três formatos de API.
+Testes cobrem normalização de configuração, presets, parsing dos eventos SSE dos três formatos de API, os blocos de código (parser, extensões, nomes sugeridos) e a renderização da interface (incluindo os modais de copiar/salvar) com terminal virtual `TestBackend`.
 
 ## Limitações
 

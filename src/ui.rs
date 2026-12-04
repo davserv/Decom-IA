@@ -1,5 +1,5 @@
 use crate::app::{App, ChatEntry, Modal, ProviderDraft, Role};
-use crate::codeblock::{split_segments, CodeBlock, Segment};
+use crate::codes::{self, CodeBlock, Segment};
 use crate::config::Tier;
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -14,10 +14,6 @@ const WARN: Color = Color::Rgb(240, 200, 110);
 const ERR: Color = Color::Rgb(240, 120, 120);
 const MUTED: Color = Color::Rgb(140, 140, 150);
 const PANEL: Color = Color::Rgb(24, 26, 33);
-/// Cor do texto dentro dos blocos de código renderizados.
-const CODE_FG: Color = Color::Rgb(150, 216, 186);
-/// Cor da moldura dos blocos de código.
-const CODE_BORDER: Color = Color::Rgb(86, 138, 118);
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
@@ -274,16 +270,20 @@ fn build_chat_lines(app: &App, width: usize) -> Vec<Line<'static>> {
         }
         lines.push(Line::from(header));
         let content = if app.streaming_text.is_empty() {
-            "pensando…".to_string()
+            "  pensando…".to_string()
         } else {
             app.streaming_text.clone()
         };
-        let style = if app.streaming_text.is_empty() {
-            Style::default().fg(MUTED).add_modifier(Modifier::ITALIC)
+        if app.streaming_text.is_empty() {
+            lines.push(Line::from(Span::styled(
+                content,
+                Style::default().fg(MUTED).add_modifier(Modifier::ITALIC),
+            )));
         } else {
-            Style::default().fg(Color::Gray)
-        };
-        push_markdown(&mut lines, &content, width, style);
+            // O texto em geração também é segmentado: o código aparece já
+            // formatado enquanto a IA escreve.
+            push_body(&mut lines, &app.streaming_text, width, Color::Gray);
+        }
         lines.push(Line::from(Span::styled(
             "  ▊",
             Style::default()
@@ -311,6 +311,7 @@ fn empty_state(app: &App, width: usize) -> Vec<Line<'static>> {
         "2. Troque de provedor com Tab.",
         "3. Escolha o modelo com F3.",
         "4. Escreva abaixo e pressione Enter.",
+        "5. Copie o código gerado com Ctrl+Y ou salve com /salvar.",
     ];
     for step in steps {
         for (i, part) in wrap_text(step, width.saturating_sub(2))
@@ -380,12 +381,9 @@ fn push_entry(lines: &mut Vec<Line<'static>>, entry: &ChatEntry, width: usize) {
                     .fg(Color::Rgb(120, 180, 255))
                     .add_modifier(Modifier::BOLD),
             )));
-            for wrapped in wrap_text(&entry.content, width.saturating_sub(2)) {
-                lines.push(Line::from(vec![
-                    Span::raw("  "),
-                    Span::styled(wrapped, Style::default().fg(Color::White)),
-                ]));
-            }
+            // Código colado pelo usuário também vira bloco (e pode ser
+            // re-copiado com Ctrl+Y ou /copiar).
+            push_body(lines, &entry.content, width, Color::White);
         }
         Role::Assistant => {
             let mut header = vec![Span::styled(
@@ -399,23 +397,16 @@ fn push_entry(lines: &mut Vec<Line<'static>>, entry: &ChatEntry, width: usize) {
                 ));
             }
             lines.push(Line::from(header));
-            push_markdown(lines, &entry.content, width, Style::default().fg(Color::Gray));
+            push_body(lines, &entry.content, width, Color::Gray);
         }
         Role::Note => {
-            let lower = entry.content.to_lowercase();
-            let (color, header) = if lower.starts_with("erro") {
-                (ERR, "⚠ erro")
-            } else if lower.starts_with("salvo")
-                || lower.starts_with("código salvo")
-                || lower.starts_with("exportado")
-                || lower.starts_with("conectado")
-            {
-                (OK, "✔ ok")
+            let color = if entry.content.starts_with("erro") {
+                ERR
             } else {
-                (WARN, "⚠ aviso")
+                WARN
             };
             lines.push(Line::from(Span::styled(
-                header,
+                "⚠ aviso",
                 Style::default().fg(color).add_modifier(Modifier::BOLD),
             )));
             for wrapped in wrap_text(&entry.content, width.saturating_sub(2)) {
@@ -428,155 +419,87 @@ fn push_entry(lines: &mut Vec<Line<'static>>, entry: &ChatEntry, width: usize) {
     }
 }
 
-/// Renderiza o conteúdo de uma resposta da IA: prosa com `` `código` `` inline
-/// destacado e blocos cercados (```lang) em moldura própria, com dica de salvar.
-fn push_markdown(
+/// Corpo de uma mensagem: separa texto comum de blocos de código e renderiza
+/// cada um do seu jeito. Texto quebra por palavras; código entra num bloco
+/// com régua lateral, cabeçalho e rodapé (Ctrl+Y copia, /salvar grava).
+fn push_body(
     lines: &mut Vec<Line<'static>>,
     content: &str,
     width: usize,
-    prose_style: Style,
+    text_color: Color,
 ) {
-    let mut has_code = false;
-    for segment in split_segments(content) {
+    let mut after_code = false;
+    for segment in codes::split_segments(content) {
         match segment {
             Segment::Text(text) => {
-                for wrapped in wrap_text(&text, width.saturating_sub(2)) {
-                    let mut spans = vec![Span::raw("  ")];
-                    spans.extend(inline_code_spans(&wrapped, prose_style));
-                    lines.push(Line::from(spans));
+                if after_code && !text.trim().is_empty() {
+                    lines.push(Line::from(""));
                 }
+                for wrapped in wrap_text(&text, width.saturating_sub(2)) {
+                    lines.push(Line::from(vec![
+                        Span::raw("  "),
+                        Span::styled(wrapped, Style::default().fg(text_color)),
+                    ]));
+                }
+                after_code = false;
             }
             Segment::Code(block) => {
-                has_code = true;
                 push_code_block(lines, &block, width);
+                after_code = true;
             }
         }
     }
-    if has_code {
-        lines.push(Line::from(Span::styled(
-            "  ↳ Ctrl+S salva o código em arquivo (ou /save nome.ext)",
-            Style::default().fg(MUTED).add_modifier(Modifier::ITALIC),
-        )));
-    }
 }
 
-/// Destaca `` `código` `` inline: o texto entre crases recebe a cor de acento.
-fn inline_code_spans(text: &str, base: Style) -> Vec<Span<'static>> {
-    let mut spans: Vec<Span<'static>> = Vec::new();
-    for (index, part) in text.split('`').enumerate() {
-        if part.is_empty() {
-            continue;
-        }
-        if index % 2 == 1 {
-            spans.push(Span::styled(
-                part.to_string(),
-                Style::default()
-                    .fg(ACCENT)
-                    .add_modifier(Modifier::BOLD),
-            ));
-        } else {
-            spans.push(Span::styled(part.to_string(), base));
-        }
-    }
-    if spans.is_empty() {
-        spans.push(Span::raw(String::new()));
-    }
-    spans
-}
-
-/// Desenha um bloco de código com moldura, título com a linguagem e o
-/// conteúdo preservando a indentação (linhas longas quebram com recuo).
+/// Um bloco de código renderizado:
+///
+/// ```text
+///   ┌─ código · js ─────────────────────
+///   │ const a = 1;
+///   ╰─ fim do código · 12 linhas ──────
+/// ```
+///
+/// As linhas NÃO são re-quebradas: o que passar da largura do painel é
+/// recortado apenas na tela — copiar/salvar usa sempre o código original.
 fn push_code_block(lines: &mut Vec<Line<'static>>, block: &CodeBlock, width: usize) {
-    let border = Style::default().fg(CODE_BORDER);
-    let code_style = Style::default().fg(CODE_FG);
-
-    let title = if block.lang.is_empty() {
-        "código".to_string()
-    } else {
-        format!("código · {}", block.lang)
-    };
-    let title = if block.closed {
-        title
-    } else {
-        format!("{title} — recebendo…")
-    };
-    lines.push(Line::from(vec![
-        Span::raw("  "),
-        Span::styled("┌─ ", border),
-        Span::styled(
-            title,
-            Style::default()
-                .fg(ACCENT)
-                .add_modifier(Modifier::BOLD),
-        ),
-        Span::styled(" ─", border),
-    ]));
-
-    // Prefixo "  │ " ocupa 4 colunas; sobra isso para o código.
-    let inner_width = width.saturating_sub(6).max(8);
-    for line in block.code.lines() {
-        let line = line.trim_end();
-        if line.is_empty() {
-            lines.push(Line::from(vec![
-                Span::raw("  "),
-                Span::styled("│", border),
-            ]));
-            continue;
-        }
-        for (index, part) in wrap_code_line(line, inner_width).into_iter().enumerate() {
-            if index == 0 {
-                lines.push(Line::from(vec![
-                    Span::raw("  "),
-                    Span::styled("│ ", border),
-                    Span::styled(part, code_style),
-                ]));
-            } else {
-                lines.push(Line::from(vec![
-                    Span::raw("  "),
-                    Span::styled("│   ", border),
-                    Span::styled(part, code_style.add_modifier(Modifier::DIM)),
-                ]));
-            }
-        }
+    let mut header = format!("  ┌─ código · {}", block.lang_label());
+    if !block.complete {
+        header.push_str(" · gerando…");
     }
-    if block.code.is_empty() {
+    header.push(' ');
+    let pad = width.saturating_sub(header.width() + 1);
+    header.push_str(&"─".repeat(pad));
+    lines.push(Line::from(Span::styled(
+        header,
+        Style::default().fg(ACCENT),
+    )));
+
+    let code_style = Style::default().fg(Color::Rgb(208, 216, 226));
+    let gutter_style = Style::default().fg(Color::Rgb(66, 96, 126));
+    for code_line in block.code.lines() {
         lines.push(Line::from(vec![
             Span::raw("  "),
-            Span::styled("│  (vazio)", border),
+            Span::styled("│ ", gutter_style),
+            Span::styled(code_line.to_string(), code_style),
         ]));
     }
 
-    let footer = if block.closed {
-        "└──── fim do código ────"
+    let size = if block.line_count() == 1 {
+        "1 linha".to_string()
     } else {
-        "└──── bloco ainda em streaming ────"
+        format!("{} linhas", block.line_count())
     };
-    lines.push(Line::from(vec![Span::raw("  "), Span::styled(footer, border)]));
-}
-
-/// Quebra uma linha de código por caracteres, preservando a indentação exata
-/// (o wrap_text comum colapsa os espaços do início, o que estraga o código).
-fn wrap_code_line(line: &str, width: usize) -> Vec<String> {
-    let width = width.max(1);
-    if line.width() <= width {
-        return vec![line.to_string()];
+    let mut footer = format!("  ╰─ fim do código · {size}");
+    if !block.complete {
+        footer.push_str(" (gerando…)");
     }
-    let mut parts: Vec<String> = Vec::new();
-    let mut current = String::new();
-    let mut used = 0usize;
-    for ch in line.chars() {
-        let char_width = ch.width().unwrap_or(0);
-        if used + char_width > width && used > 0 {
-            parts.push(std::mem::take(&mut current));
-            used = 0;
-        }
-        current.push(ch);
-        used += char_width;
-    }
-    if !current.is_empty() {
-        parts.push(current);
-    }
-    parts
+    footer.push(' ');
+    let pad = width.saturating_sub(footer.width() + 1);
+    footer.push_str(&"─".repeat(pad));
+    lines.push(Line::from(Span::styled(
+        footer,
+        Style::default().fg(MUTED),
+    )));
 }
 
 fn draw_input(frame: &mut Frame, app: &App, area: Rect) {
@@ -661,9 +584,9 @@ fn draw_footer(frame: &mut Frame, app: &App, area: Rect) {
     let hint = match &app.modal {
         Modal::None => {
             if app.streaming {
-                "Esc cancelar · Tab trocar provedor · F2 gerenciar · Ctrl+C sair"
+                "Esc cancelar · Ctrl+Y copiar código · Tab trocar provedor · F2 gerenciar · Ctrl+C sair"
             } else {
-                "Enter enviar · Ctrl+K conectar chave · Tab provedor · F3 modelo · F2 gerenciar · F1 ajuda"
+                "Enter enviar · Ctrl+K chave · Ctrl+Y copiar código · Ctrl+G ver códigos · Tab provedor · F3 modelo · F1 ajuda"
             }
         }
         Modal::Help => "qualquer tecla fecha",
@@ -688,6 +611,12 @@ fn draw_footer(frame: &mut Frame, app: &App, area: Rect) {
         }
         Modal::Form(_) => "Tab próximo campo · ←/→ alterar opção · Enter salvar · Esc cancelar",
         Modal::ConfirmDelete { .. } => "y remover · n cancelar",
+        Modal::CodePicker { .. } => {
+            "↑/↓ escolher · Enter/c copiar · s salvar em arquivo · Esc fechar"
+        }
+        Modal::CodeSave { .. } => {
+            "digite o nome do arquivo · Enter salvar · Esc fechar"
+        }
     };
     frame.render_widget(
         Paragraph::new(Line::from(Span::styled(
@@ -716,6 +645,8 @@ fn draw_modal(frame: &mut Frame, app: &App, area: Rect) {
         Modal::Manager { cursor } => draw_manager(frame, app, area, *cursor),
         Modal::Form(draft) => draw_form(frame, area, draft),
         Modal::ConfirmDelete { name } => draw_confirm_delete(frame, area, name),
+        Modal::CodePicker { cursor } => draw_code_picker(frame, app, area, *cursor),
+        Modal::CodeSave { index, input } => draw_code_save(frame, app, area, *index, input),
     }
 }
 
@@ -759,7 +690,8 @@ fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
                 ("Ctrl+K", "conecta a chave de uma API"),
                 ("Ctrl+N", "nova conversa"),
                 ("Ctrl+E", "exporta a conversa em Markdown"),
-                ("Ctrl+S", "salva o código da resposta em arquivo"),
+                ("Ctrl+Y", "copia o último código gerado"),
+                ("Ctrl+G", "lista os códigos da conversa"),
                 ("Ctrl+U / Ctrl+W", "limpa / apaga palavra"),
                 ("Ctrl+C", "sai"),
             ],
@@ -775,7 +707,9 @@ fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
                 ("/model <nome>", "define o modelo"),
                 ("/models", "busca os modelos disponíveis na API"),
                 ("/export [arquivo]", "exporta a conversa"),
-                ("/save [arquivo]", "salva os blocos de código em arquivos editáveis"),
+                ("/codigo", "lista os códigos da conversa"),
+                ("/copiar [n]", "copia o código nº n (ou o último)"),
+                ("/salvar [n] arquivo", "salva o código como arquivo para editar"),
                 ("/quit", "sai"),
             ],
         ),
@@ -1337,6 +1271,124 @@ fn draw_confirm_delete(frame: &mut Frame, area: Rect, name: &str) {
     );
 }
 
+fn draw_code_picker(frame: &mut Frame, app: &App, area: Rect, cursor: usize) {
+    let blocks = app.code_blocks();
+    let total = blocks.len();
+    let max_rows = area.height.saturating_sub(9).max(1) as usize;
+    let start = cursor
+        .saturating_sub(max_rows / 2)
+        .min(total.saturating_sub(max_rows));
+    let end = (start + max_rows).min(total);
+
+    let mut lines: Vec<Line> = vec![Line::from(Span::styled(
+        format!(
+            "{total} blocos de código na conversa — Ctrl+Y copia o último direto"
+        ),
+        Style::default().fg(MUTED),
+    ))];
+
+    for (position, block) in blocks.iter().enumerate().take(end).skip(start) {
+        let selected = position == cursor;
+        let prefix = if selected { "▸ " } else { "  " };
+        let label = format!(
+            "[{}] {} · {} linhas{}",
+            position + 1,
+            block.lang_label(),
+            block.line_count(),
+            if block.complete {
+                ""
+            } else {
+                " · gerando…"
+            }
+        );
+        lines.push(Line::from(vec![
+            Span::styled(
+                prefix,
+                Style::default().fg(if selected { ACCENT } else { MUTED }),
+            ),
+            Span::styled(
+                label,
+                Style::default()
+                    .fg(Color::White)
+                    .add_modifier(Modifier::BOLD)
+                    .add_modifier(if selected {
+                        Modifier::empty()
+                    } else {
+                        Modifier::DIM
+                    }),
+            ),
+        ]));
+        lines.push(Line::from(Span::styled(
+            format!("    {}", block.preview()),
+            Style::default().fg(MUTED),
+        )));
+    }
+    if start > 0 || end < total {
+        lines.push(Line::from(Span::styled(
+            format!("{}/{total} · ↑/↓ para ver mais", cursor + 1),
+            Style::default().fg(MUTED),
+        )));
+    }
+    lines.push(Line::from(""));
+    lines.push(Line::from(Span::styled(
+        "Enter/c — copiar para o clipboard · s — salvar em arquivo · Esc — fechar",
+        Style::default().fg(MUTED),
+    )));
+
+    let height = (lines.len() as u16 + 2)
+        .min(area.height.saturating_sub(2))
+        .max(8);
+    let rect = modal_rect(area, 84, height);
+    frame.render_widget(Clear, rect);
+    frame.render_widget(
+        Paragraph::new(lines).block(panel_block("códigos da conversa")),
+        rect,
+    );
+}
+
+fn draw_code_save(frame: &mut Frame, app: &App, area: Rect, index: usize, input: &str) {
+    let blocks = app.code_blocks();
+    let info = match blocks.get(index) {
+        Some(block) => format!(
+            "bloco [{}] · {} · {} linhas",
+            index + 1,
+            block.lang_label(),
+            block.line_count()
+        ),
+        None => format!("bloco [{}]", index + 1),
+    };
+    let lines = vec![
+        Line::from(Span::styled(
+            format!("Salva o {info} como arquivo na pasta atual do terminal."),
+            Style::default().fg(Color::Gray),
+        )),
+        Line::from(""),
+        Line::from(vec![
+            Span::styled(
+                "› ",
+                Style::default().fg(ACCENT).add_modifier(Modifier::BOLD),
+            ),
+            Span::styled(fit(input, 46), Style::default().fg(Color::White)),
+            Span::styled("▊", Style::default().fg(ACCENT)),
+        ]),
+        Line::from(""),
+        Line::from(Span::styled(
+            "O código vai para um arquivo normal, que você abre e edita no seu editor.",
+            Style::default().fg(MUTED),
+        )),
+        Line::from(Span::styled(
+            "Enter salvar · Esc fechar",
+            Style::default().fg(MUTED),
+        )),
+    ];
+    let rect = modal_rect(area, 76, 8);
+    frame.render_widget(Clear, rect);
+    frame.render_widget(
+        Paragraph::new(lines).block(panel_block("salvar código em arquivo")),
+        rect,
+    );
+}
+
 fn fit(text: &str, width: usize) -> String {
     if width == 0 {
         return String::new();
@@ -1446,18 +1498,159 @@ mod tests {
         assert_eq!(fit("abcdef", 4), "abc…");
         assert_eq!(fit("abc", 4), "abc");
     }
+}
 
-    #[test]
-    fn wrap_code_line_preserves_indentation() {
-        // Indentação não pode ser engolida pelo quebra de linha do código.
-        assert_eq!(wrap_code_line("    let x = 1;", 20), vec!["    let x = 1;"]);
+#[cfg(test)]
+mod render_tests {
+    use super::*;
+    use crate::app::App;
+    use crate::config::Config;
+    use ratatui::backend::TestBackend;
+    use ratatui::Terminal;
+    use std::path::PathBuf;
+
+    /// Desenha a interface num terminal de teste e devolve o conteúdo da
+    /// tela como texto (uma linha por linha do terminal). Garante que os
+    /// caminhos de desenho — inclusive blocos de código e modais novos —
+    /// rodam sem pânico e produzem o esperado.
+    fn draw_to_string(app: &mut App, width: u16, height: u16) -> String {
+        let backend = TestBackend::new(width, height);
+        let mut terminal = Terminal::new(backend).unwrap();
+        terminal.draw(|frame| draw(frame, app)).unwrap();
+        let buffer = terminal.backend().buffer();
+        let stride = buffer.area.width as usize;
+        let mut output = String::new();
+        for row in 0..buffer.area.height as usize {
+            for col in 0..stride {
+                output.push_str(buffer.content[row * stride + col].symbol());
+            }
+            output.push('\n');
+        }
+        output
+    }
+
+    fn test_app() -> App {
+        let mut config = Config::default();
+        config.onboarded = true;
+        config.normalize();
+        let (app, _receiver) = App::new(config, PathBuf::from("config-teste.toml"));
+        app
+    }
+
+    fn message_with_code() -> ChatEntry {
+        ChatEntry {
+            role: Role::Assistant,
+            content: "aqui está:\n```js\nconst contatos = [];\nfunction salvar() {}\n```\nuse com cuidado."
+                .to_string(),
+            meta: "Groq · llama".to_string(),
+        }
     }
 
     #[test]
-    fn wrap_code_line_breaks_long_lines() {
-        assert_eq!(wrap_code_line("abcdef", 4), vec!["abcd", "ef"]);
-        // Linha vazia e largura mínima não travam (0 vira 1 coluna).
-        assert_eq!(wrap_code_line("", 1), vec![""]);
-        assert_eq!(wrap_code_line("ab", 0), vec!["a", "b"]);
+    fn renders_code_block_with_header_and_footer() {
+        let mut app = test_app();
+        app.messages.push(message_with_code());
+        let screen = draw_to_string(&mut app, 100, 30);
+        assert!(screen.contains("┌─ código · js"), "cabeçalho ausente:\n{screen}");
+        assert!(screen.contains("│ const contatos = [];"), "linha de código ausente");
+        assert!(screen.contains("fim do código · 2 linhas"), "rodapé ausente");
+        assert!(screen.contains("use com cuidado."), "texto após o bloco sumiu");
+    }
+
+    #[test]
+    fn renders_streaming_code_block() {
+        let mut app = test_app();
+        app.streaming = true;
+        app.streaming_text = "```py\nprint('oi')\n```".to_string();
+        let screen = draw_to_string(&mut app, 100, 30);
+        assert!(screen.contains("┌─ código · py"));
+        assert!(screen.contains("│ print('oi')"));
+    }
+
+    #[test]
+    fn footer_mentions_copy_shortcuts() {
+        let mut app = test_app();
+        let screen = draw_to_string(&mut app, 100, 30);
+        assert!(screen.contains("Ctrl+Y copiar código"));
+        assert!(screen.contains("Ctrl+G ver códigos"));
+    }
+
+    #[test]
+    fn code_picker_modal_lists_blocks() {
+        let mut app = test_app();
+        app.messages.push(message_with_code());
+        app.open_code_picker();
+        let screen = draw_to_string(&mut app, 100, 30);
+        assert!(screen.contains("códigos da conversa"), "título do modal ausente");
+        assert!(screen.contains("[1] js · 2 linhas"), "lista sem o bloco:\n{screen}");
+        assert!(screen.contains("const contatos = [];"), "prévia ausente");
+        assert!(screen.contains("s — salvar em arquivo"));
+    }
+
+    #[test]
+    fn code_save_modal_shows_suggested_file() {
+        let mut app = test_app();
+        app.messages.push(message_with_code());
+        app.open_code_save(0);
+        let screen = draw_to_string(&mut app, 100, 30);
+        assert!(screen.contains("salvar código em arquivo"));
+        assert!(screen.contains("codigo-1.js"), "nome sugerido ausente:\n{screen}");
+        assert!(screen.contains("bloco [1] · js · 2 linhas"));
+    }
+
+    #[test]
+    fn narrow_terminal_does_not_panic() {
+        // Painel estreito: régua do cabeçalho fica curta, mas nada pode travar.
+        let mut app = test_app();
+        app.messages.push(message_with_code());
+        let screen = draw_to_string(&mut app, 40, 20);
+        assert!(screen.contains("código"));
+    }
+
+    #[test]
+    fn picker_empty_conversation_shows_status() {
+        let mut app = test_app();
+        app.open_code_picker();
+        assert_eq!(app.visible_status().unwrap(), "nenhum bloco de código na conversa — peça um código à IA");
+        assert!(matches!(app.modal, crate::app::Modal::None));
+    }
+
+    #[test]
+    fn copy_last_code_reports_missing() {
+        let mut app = test_app();
+        app.copy_last_code();
+        assert!(app.visible_status().unwrap().contains("nenhum bloco de código"));
+    }
+
+    #[test]
+    fn save_code_rejects_empty_path() {
+        let mut app = test_app();
+        app.messages.push(message_with_code());
+        assert!(!app.save_code(0, "   "));
+        assert!(app.visible_status().unwrap().contains("informe o nome do arquivo"));
+        assert!(!app.save_code(0, ""));
+        assert!(app.visible_status().unwrap().contains("informe o nome do arquivo"));
+    }
+
+    #[test]
+    fn save_code_writes_file_with_original_code() {
+        let mut app = test_app();
+        app.messages.push(message_with_code());
+        let dir = std::env::temp_dir().join(format!("decom-ia-teste-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("saida.js");
+        let argument = path.to_str().unwrap().to_string();
+        assert!(app.save_code(0, &argument));
+        let written = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(written, "const contatos = [];\nfunction salvar() {}");
+        assert!(app.visible_status().unwrap().contains("código salvo em"));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn save_code_reports_missing_block() {
+        let mut app = test_app();
+        assert!(!app.save_code(0, "arquivo.txt"));
+        assert!(app.visible_status().unwrap().contains("não existe mais"));
     }
 }
