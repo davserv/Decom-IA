@@ -1,3 +1,4 @@
+use crate::codeblock::{self, CodeBlock};
 use crate::config::{ApiFlavor, Config, Provider, Tier};
 use crate::provider::{self, ChatMessage, Role as ProviderRole, StreamEvent};
 use crate::ui;
@@ -759,6 +760,113 @@ impl App {
         }
     }
 
+    /// Salva os blocos de código da última resposta da IA (ou do streaming em
+    /// andamento) em arquivos editáveis na máquina. `Ctrl+S` chama sem
+    /// argumento; `/save nome.rs` escolhe o nome — a extensão correta é
+    /// deduzida da linguagem do bloco quando o nome não tem uma.
+    fn save_code_blocks(&mut self, argument: &str) {
+        let source = if self.streaming {
+            Some(self.streaming_text.clone())
+        } else {
+            self.messages
+                .iter()
+                .rev()
+                .find(|entry| entry.role == Role::Assistant)
+                .map(|entry| entry.content.clone())
+        };
+        let Some(source) = source else {
+            self.set_status("nenhuma resposta com código ainda");
+            return;
+        };
+        let blocks: Vec<CodeBlock> = codeblock::parse_code_blocks(&source)
+            .into_iter()
+            .filter(|block| !block.code.trim().is_empty())
+            .collect();
+        if blocks.is_empty() {
+            self.set_status("a última resposta não tem bloco de código");
+            return;
+        }
+
+        let argument = argument.trim();
+        let (dir, base, forced_ext): (PathBuf, String, Option<String>) = if argument.is_empty() {
+            let secs = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            (PathBuf::from("."), format!("decom-ia-codigo-{secs}"), None)
+        } else {
+            let path = PathBuf::from(argument);
+            let dir = match path.parent() {
+                Some(parent) if !parent.as_os_str().is_empty() => parent.to_path_buf(),
+                _ => PathBuf::from("."),
+            };
+            let base = path
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_string())
+                .unwrap_or_else(|| "codigo".to_string());
+            let ext = path
+                .extension()
+                .map(|e| e.to_string_lossy().to_string());
+            (dir, base, ext)
+        };
+        if let Err(error) = std::fs::create_dir_all(&dir) {
+            self.note(format!(
+                "erro ao criar a pasta {}: {error}",
+                dir.display()
+            ));
+            return;
+        }
+
+        let multiple = blocks.len() > 1;
+        let mut saved: Vec<String> = Vec::new();
+        for (index, block) in blocks.iter().enumerate() {
+            let ext = forced_ext
+                .clone()
+                .unwrap_or_else(|| codeblock::lang_extension(&block.lang).to_string());
+            let suffix = multiple.then(|| index + 1);
+            let file_name = code_file_name(&base, &ext, suffix);
+            let path = dir.join(&file_name);
+            match std::fs::write(&path, block.code.trim_end()) {
+                Ok(()) => saved.push(path.display().to_string()),
+                Err(error) => self.note(format!(
+                    "erro ao salvar {}: {error}",
+                    path.display()
+                )),
+            }
+        }
+
+        if saved.is_empty() {
+            return;
+        }
+        // Caminho absoluto na mensagem: facilita abrir no editor.
+        let shown: Vec<String> = saved
+            .iter()
+            .map(|p| {
+                std::fs::canonicalize(p)
+                    .map(|c| c.display().to_string())
+                    .unwrap_or_else(|_| p.clone())
+            })
+            .map(|p| {
+                // No Windows o canonicalize devolve \\?\C:\...; o prefixo só
+                // atrapalha na hora de copiar/abrir o caminho.
+                p.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(p)
+            })
+            .collect();
+        let plural = if shown.len() > 1 { "s" } else { "" };
+        self.set_status(format!(
+            "{} arquivo{} salvo{} — edite no seu editor",
+            shown.len(),
+            plural,
+            if plural.is_empty() { "" } else { "s" }
+        ));
+        self.note(format!(
+            "Código salvo em arquivo{} editável{}:\n{}",
+            plural,
+            if plural.is_empty() { "" } else { "s" },
+            shown.join("\n")
+        ));
+    }
+
     fn run_command(&mut self, input: &str) {
         let mut parts = input.splitn(2, char::is_whitespace);
         let command = parts.next().unwrap_or("").to_ascii_lowercase();
@@ -861,6 +969,9 @@ impl App {
             "/export" | "/exportar" => {
                 let path = (!argument.is_empty()).then_some(argument);
                 self.export_chat(path);
+            }
+            "/save" | "/salvar" | "/codigo" | "/código" => {
+                self.save_code_blocks(argument);
             }
             "" => {}
             _ => self.set_status(format!("comando desconhecido: {command} (use /help)")),
@@ -1552,6 +1663,9 @@ impl App {
             KeyCode::Char('e') if ctrl => {
                 self.export_chat(None);
             }
+            KeyCode::Char('s') if ctrl => {
+                self.save_code_blocks("");
+            }
             KeyCode::Char('p') if ctrl => {
                 self.open_provider_picker();
             }
@@ -1692,6 +1806,15 @@ pub async fn run<B: Backend>(
     Ok(())
 }
 
+/// Nome do arquivo para um bloco: `base.ext`, ou `base-2.ext` quando há
+/// vários blocos na mesma resposta (o índice começa em 1).
+fn code_file_name(base: &str, ext: &str, suffix: Option<usize>) -> String {
+    match suffix {
+        Some(n) => format!("{base}-{n}.{ext}"),
+        None => format!("{base}.{ext}"),
+    }
+}
+
 #[cfg(test)]
 mod normalize_key_tests {
     use super::*;
@@ -1706,5 +1829,59 @@ mod normalize_key_tests {
         // Chaves legítimas não contêm aspas no meio: elas são preservadas.
         assert_eq!(normalize_key("ab\"cd"), "ab\"cd");
         assert_eq!(normalize_key(""), "");
+    }
+
+    #[test]
+    fn code_file_name_rules() {
+        use super::code_file_name;
+        assert_eq!(code_file_name("decom-ia-codigo-1", "rs", None), "decom-ia-codigo-1.rs");
+        assert_eq!(code_file_name("main", "rs", Some(1)), "main-1.rs");
+        assert_eq!(code_file_name("main", "txt", Some(3)), "main-3.txt");
+    }
+
+    #[test]
+    fn save_code_blocks_writes_editable_files() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        let temp = std::env::temp_dir().join(format!("decom-ia-save-test-{}-{stamp}", std::process::id()));
+        std::fs::create_dir_all(&temp).unwrap();
+
+        let (mut app, _rx) = App::new(Config::default(), temp.join("config.toml"));
+        app.messages.push(ChatEntry {
+            role: Role::Assistant,
+            content: "Dois blocos:\n```rust\nfn main() {\n    println!(\"oi\");\n}\n```\ntexto\n```python\nprint(1)\n```"
+                .to_string(),
+            meta: String::new(),
+        });
+
+        // Pasta "saida" ainda não existe: o método tem que criá-la.
+        let target = temp.join("saida").join("meu-codigo");
+        app.save_code_blocks(target.to_str().unwrap());
+
+        let rs = temp.join("saida").join("meu-codigo-1.rs");
+        let py = temp.join("saida").join("meu-codigo-2.py");
+        assert!(rs.exists(), "faltou {}", rs.display());
+        assert!(py.exists(), "faltou {}", py.display());
+        assert_eq!(
+            std::fs::read_to_string(&rs).unwrap(),
+            "fn main() {\n    println!(\"oi\");\n}"
+        );
+        assert_eq!(std::fs::read_to_string(&py).unwrap(), "print(1)");
+        // O app registra na conversa onde salvou.
+        assert!(app.messages.iter().any(|e| e.content.contains("meu-codigo-1.rs")));
+
+        // Resposta sem bloco de código: não cria pasta nem arquivo.
+        let (mut app2, _rx2) = App::new(Config::default(), temp.join("config2.toml"));
+        app2.messages.push(ChatEntry {
+            role: Role::Assistant,
+            content: "resposta sem código".to_string(),
+            meta: String::new(),
+        });
+        app2.save_code_blocks(temp.join("saida2").to_str().unwrap());
+        assert!(!temp.join("saida2").exists());
+
+        std::fs::remove_dir_all(&temp).ok();
     }
 }

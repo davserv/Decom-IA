@@ -1,4 +1,5 @@
 mod app;
+mod codeblock;
 mod config;
 mod provider;
 mod ui;

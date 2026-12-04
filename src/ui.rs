@@ -1,4 +1,5 @@
 use crate::app::{App, ChatEntry, Modal, ProviderDraft, Role};
+use crate::codeblock::{split_segments, CodeBlock, Segment};
 use crate::config::Tier;
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
@@ -13,6 +14,10 @@ const WARN: Color = Color::Rgb(240, 200, 110);
 const ERR: Color = Color::Rgb(240, 120, 120);
 const MUTED: Color = Color::Rgb(140, 140, 150);
 const PANEL: Color = Color::Rgb(24, 26, 33);
+/// Cor do texto dentro dos blocos de código renderizados.
+const CODE_FG: Color = Color::Rgb(150, 216, 186);
+/// Cor da moldura dos blocos de código.
+const CODE_BORDER: Color = Color::Rgb(86, 138, 118);
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
     let area = frame.area();
@@ -269,7 +274,7 @@ fn build_chat_lines(app: &App, width: usize) -> Vec<Line<'static>> {
         }
         lines.push(Line::from(header));
         let content = if app.streaming_text.is_empty() {
-            "  pensando…".to_string()
+            "pensando…".to_string()
         } else {
             app.streaming_text.clone()
         };
@@ -278,12 +283,7 @@ fn build_chat_lines(app: &App, width: usize) -> Vec<Line<'static>> {
         } else {
             Style::default().fg(Color::Gray)
         };
-        for wrapped in wrap_text(&content, width.saturating_sub(2)) {
-            lines.push(Line::from(vec![
-                Span::raw("  "),
-                Span::styled(wrapped, style),
-            ]));
-        }
+        push_markdown(&mut lines, &content, width, style);
         lines.push(Line::from(Span::styled(
             "  ▊",
             Style::default()
@@ -399,21 +399,23 @@ fn push_entry(lines: &mut Vec<Line<'static>>, entry: &ChatEntry, width: usize) {
                 ));
             }
             lines.push(Line::from(header));
-            for wrapped in wrap_text(&entry.content, width.saturating_sub(2)) {
-                lines.push(Line::from(vec![
-                    Span::raw("  "),
-                    Span::styled(wrapped, Style::default().fg(Color::Gray)),
-                ]));
-            }
+            push_markdown(lines, &entry.content, width, Style::default().fg(Color::Gray));
         }
         Role::Note => {
-            let color = if entry.content.starts_with("erro") {
-                ERR
+            let lower = entry.content.to_lowercase();
+            let (color, header) = if lower.starts_with("erro") {
+                (ERR, "⚠ erro")
+            } else if lower.starts_with("salvo")
+                || lower.starts_with("código salvo")
+                || lower.starts_with("exportado")
+                || lower.starts_with("conectado")
+            {
+                (OK, "✔ ok")
             } else {
-                WARN
+                (WARN, "⚠ aviso")
             };
             lines.push(Line::from(Span::styled(
-                "⚠ aviso",
+                header,
                 Style::default().fg(color).add_modifier(Modifier::BOLD),
             )));
             for wrapped in wrap_text(&entry.content, width.saturating_sub(2)) {
@@ -424,6 +426,157 @@ fn push_entry(lines: &mut Vec<Line<'static>>, entry: &ChatEntry, width: usize) {
             }
         }
     }
+}
+
+/// Renderiza o conteúdo de uma resposta da IA: prosa com `` `código` `` inline
+/// destacado e blocos cercados (```lang) em moldura própria, com dica de salvar.
+fn push_markdown(
+    lines: &mut Vec<Line<'static>>,
+    content: &str,
+    width: usize,
+    prose_style: Style,
+) {
+    let mut has_code = false;
+    for segment in split_segments(content) {
+        match segment {
+            Segment::Text(text) => {
+                for wrapped in wrap_text(&text, width.saturating_sub(2)) {
+                    let mut spans = vec![Span::raw("  ")];
+                    spans.extend(inline_code_spans(&wrapped, prose_style));
+                    lines.push(Line::from(spans));
+                }
+            }
+            Segment::Code(block) => {
+                has_code = true;
+                push_code_block(lines, &block, width);
+            }
+        }
+    }
+    if has_code {
+        lines.push(Line::from(Span::styled(
+            "  ↳ Ctrl+S salva o código em arquivo (ou /save nome.ext)",
+            Style::default().fg(MUTED).add_modifier(Modifier::ITALIC),
+        )));
+    }
+}
+
+/// Destaca `` `código` `` inline: o texto entre crases recebe a cor de acento.
+fn inline_code_spans(text: &str, base: Style) -> Vec<Span<'static>> {
+    let mut spans: Vec<Span<'static>> = Vec::new();
+    for (index, part) in text.split('`').enumerate() {
+        if part.is_empty() {
+            continue;
+        }
+        if index % 2 == 1 {
+            spans.push(Span::styled(
+                part.to_string(),
+                Style::default()
+                    .fg(ACCENT)
+                    .add_modifier(Modifier::BOLD),
+            ));
+        } else {
+            spans.push(Span::styled(part.to_string(), base));
+        }
+    }
+    if spans.is_empty() {
+        spans.push(Span::raw(String::new()));
+    }
+    spans
+}
+
+/// Desenha um bloco de código com moldura, título com a linguagem e o
+/// conteúdo preservando a indentação (linhas longas quebram com recuo).
+fn push_code_block(lines: &mut Vec<Line<'static>>, block: &CodeBlock, width: usize) {
+    let border = Style::default().fg(CODE_BORDER);
+    let code_style = Style::default().fg(CODE_FG);
+
+    let title = if block.lang.is_empty() {
+        "código".to_string()
+    } else {
+        format!("código · {}", block.lang)
+    };
+    let title = if block.closed {
+        title
+    } else {
+        format!("{title} — recebendo…")
+    };
+    lines.push(Line::from(vec![
+        Span::raw("  "),
+        Span::styled("┌─ ", border),
+        Span::styled(
+            title,
+            Style::default()
+                .fg(ACCENT)
+                .add_modifier(Modifier::BOLD),
+        ),
+        Span::styled(" ─", border),
+    ]));
+
+    // Prefixo "  │ " ocupa 4 colunas; sobra isso para o código.
+    let inner_width = width.saturating_sub(6).max(8);
+    for line in block.code.lines() {
+        let line = line.trim_end();
+        if line.is_empty() {
+            lines.push(Line::from(vec![
+                Span::raw("  "),
+                Span::styled("│", border),
+            ]));
+            continue;
+        }
+        for (index, part) in wrap_code_line(line, inner_width).into_iter().enumerate() {
+            if index == 0 {
+                lines.push(Line::from(vec![
+                    Span::raw("  "),
+                    Span::styled("│ ", border),
+                    Span::styled(part, code_style),
+                ]));
+            } else {
+                lines.push(Line::from(vec![
+                    Span::raw("  "),
+                    Span::styled("│   ", border),
+                    Span::styled(part, code_style.add_modifier(Modifier::DIM)),
+                ]));
+            }
+        }
+    }
+    if block.code.is_empty() {
+        lines.push(Line::from(vec![
+            Span::raw("  "),
+            Span::styled("│  (vazio)", border),
+        ]));
+    }
+
+    let footer = if block.closed {
+        "└──── fim do código ────"
+    } else {
+        "└──── bloco ainda em streaming ────"
+    };
+    lines.push(Line::from(vec![Span::raw("  "), Span::styled(footer, border)]));
+}
+
+/// Quebra uma linha de código por caracteres, preservando a indentação exata
+/// (o wrap_text comum colapsa os espaços do início, o que estraga o código).
+fn wrap_code_line(line: &str, width: usize) -> Vec<String> {
+    let width = width.max(1);
+    if line.width() <= width {
+        return vec![line.to_string()];
+    }
+    let mut parts: Vec<String> = Vec::new();
+    let mut current = String::new();
+    let mut used = 0usize;
+    for ch in line.chars() {
+        let char_width = ch.width().unwrap_or(0);
+        if used + char_width > width && used > 0 {
+            parts.push(std::mem::take(&mut current));
+            used = 0;
+        }
+        current.push(ch);
+        used += char_width;
+    }
+    if !current.is_empty() {
+        parts.push(current);
+    }
+    parts
 }
 
 fn draw_input(frame: &mut Frame, app: &App, area: Rect) {
@@ -606,6 +759,7 @@ fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
                 ("Ctrl+K", "conecta a chave de uma API"),
                 ("Ctrl+N", "nova conversa"),
                 ("Ctrl+E", "exporta a conversa em Markdown"),
+                ("Ctrl+S", "salva o código da resposta em arquivo"),
                 ("Ctrl+U / Ctrl+W", "limpa / apaga palavra"),
                 ("Ctrl+C", "sai"),
             ],
@@ -621,6 +775,7 @@ fn draw_help(frame: &mut Frame, app: &App, area: Rect) {
                 ("/model <nome>", "define o modelo"),
                 ("/models", "busca os modelos disponíveis na API"),
                 ("/export [arquivo]", "exporta a conversa"),
+                ("/save [arquivo]", "salva os blocos de código em arquivos editáveis"),
                 ("/quit", "sai"),
             ],
         ),
@@ -1290,5 +1445,19 @@ mod tests {
     fn fit_truncates_with_ellipsis() {
         assert_eq!(fit("abcdef", 4), "abc…");
         assert_eq!(fit("abc", 4), "abc");
+    }
+
+    #[test]
+    fn wrap_code_line_preserves_indentation() {
+        // Indentação não pode ser engolida pelo quebra de linha do código.
+        assert_eq!(wrap_code_line("    let x = 1;", 20), vec!["    let x = 1;"]);
+    }
+
+    #[test]
+    fn wrap_code_line_breaks_long_lines() {
+        assert_eq!(wrap_code_line("abcdef", 4), vec!["abcd", "ef"]);
+        // Linha vazia e largura mínima não travam (0 vira 1 coluna).
+        assert_eq!(wrap_code_line("", 1), vec![""]);
+        assert_eq!(wrap_code_line("ab", 0), vec!["a", "b"]);
     }
 }

@@ -20,12 +20,15 @@ Feito em Rust, com streaming de respostas, troca rápida de provedor/modelo e um
 ## Recursos
 
 - **9 provedores pré-configurados**, com etiqueta `GRÁTIS` ou `PAGO`:
-  Ollama (local), Groq, OpenRouter, Google Gemini, Cerebras, Mistral, OpenAI, Anthropic e DeepSeek.
+  Ollama (local), Cline, OpenRouter, Google Gemini, Fireworks, Mistral, OpenAI, Anthropic e DeepSeek.
 - **Três formatos de API**: OpenAI-compatível (`/chat/completions`), Anthropic (`/messages`) e Gemini (`streamGenerateContent`).
 - **Streaming em tempo real** das respostas, com cancelamento por `Esc`.
+- **Código com formato próprio**: os blocos ```` ``` ```` das respostas aparecem em
+  moldura destacada com a linguagem, e `Ctrl+S` / `/save` salva cada bloco como
+  arquivo editável na máquina (extensão correta por linguagem).
 - **Gerenciamento dentro do app** (`F2`): adicionar, editar, habilitar/desabilitar, remover e ativar provedores — além de escolher o modelo (`F3`).
 - **Chaves por variável de ambiente** (recomendado) ou direto na configuração.
-- **Comandos rápidos**: `/new`, `/providers`, `/provider`, `/model`, `/models`, `/export`, `/help`.
+- **Comandos rápidos**: `/new`, `/providers`, `/provider`, `/model`, `/models`, `/export`, `/save`, `/help`.
 - **Teste de conexão**: ao salvar a chave, o app consulta a API e só grava se ela responder.
 - **Modelos da API**: `/models` busca a lista real de modelos e permite escolher um.
 - **Exportação da conversa** para Markdown.
@@ -156,6 +159,30 @@ enabled = true
 
 Para adicionar um provedor novo, use `F2` → `a` ou acrescente um bloco `[[providers]]`. Formatos aceitos em `flavor`: `openai`, `anthropic`, `gemini`.
 
+## Código gerado pela IA
+
+Quando a resposta traz código (blocos ```` ```linguagem ````), o app mostra cada
+bloco em uma **moldura destacada** — `código · rust`, `código · python`, etc. —
+com a indentação preservada, inclusive enquanto a resposta está em streaming
+(o rodapé do bloco indica "recebendo…" até chegar a cerca de fechamento).
+`` `código` `` inline no meio da prosa também ganha destaque.
+
+Para editar o código na sua máquina, salve o bloco em arquivo:
+
+- **`Ctrl+S`** — salva todos os blocos da última resposta com nomes
+  automáticos (`decom-ia-codigo-<segundos>-1.rs`, `-2.py`, …) na pasta onde o
+  app foi iniciado.
+- **`/save nome.ext`** — salva com o nome que você escolher:
+  - um bloco só → `nome.ext` exatamente;
+  - vários blocos → `nome-1.ext`, `nome-2.ext`, …;
+  - sem extensão no nome → o app deduz pela linguagem do bloco
+    (`rust`→`.rs`, `python`→`.py`, `javascript`→`.js`, `bash`→`.sh`, …);
+  - aceita caminho com pasta (`/save projeto/src/main.rs`).
+
+Depois de salvar, a conversa registra o **caminho absoluto** de cada arquivo —
+é só abrir no seu editor. Bloco ainda em streaming também pode ser salvo (é
+gravado o pedaço recebido até então).
+
 ## Atalhos
 
 | Tecla | Ação |
@@ -170,6 +197,7 @@ Para adicionar um provedor novo, use `F2` → `a` ou acrescente um bloco `[[prov
 | `Esc` | cancelar resposta / fechar modal / limpar entrada |
 | `Ctrl+N` | nova conversa |
 | `Ctrl+E` | exportar conversa em Markdown |
+| `Ctrl+S` | salvar os blocos de código da resposta em arquivos |
 | `Ctrl+U` / `Ctrl+W` | limpar entrada / apagar palavra |
 | `Ctrl+C` | sair |
 
@@ -186,6 +214,7 @@ No gerenciador (`F2`): `a` adicionar, `e` editar, `c` conectar chave, `d` remove
 /model <nome>          define o modelo
 /models                busca os modelos disponíveis na API do provedor
 /export [arquivo]      exporta a conversa em Markdown
+/save [arquivo]        salva os blocos de código em arquivos editáveis
 /quit                  sai
 ```
 

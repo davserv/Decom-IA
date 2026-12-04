@@ -93,6 +93,48 @@ test"), disparado só por pull request — ele nunca gera pacotes, e o
    GitHub só lê `.github/workflows/` da raiz (a cópia dentro de
    `brecape/1.1/` é ignorada).
 
+## Código gerado pela IA — formato `code` e salvamento em arquivo
+
+Pedido: "quando a gente pede para criar código, deixar as partes de código no
+formato code, ou gerar um arquivo que dá para editar dentro da máquina".
+
+1. **Moldura de código no chat (`src/ui.rs` + novo `src/codeblock.rs`).**
+   As respostas agora são divididas em prosa e blocos ```` ```lang ````
+   — inclusive durante o streaming: o último bloco aparece como
+   "recebendo…" até chegar a cerca de fechamento. Cada bloco ganha moldura
+   própria (`┌─ código · rust ─`), cor de texto dedicada e **indentação
+   preservada**: o quebra de linha do código é por caracteres
+   (`wrap_code_line`), porque o `wrap_text` comum colapsava os espaços do
+   início e estragava a indentação. `` `código` `` inline no meio da prosa
+   também ganha destaque.
+
+2. **Salvar o código em arquivos editáveis (`src/app.rs`).**
+   - `Ctrl+S` ou `/save [nome]` salvam os blocos da última resposta (ou do
+     streaming em andamento) como arquivos reais no disco;
+   - a extensão é deduzida da linguagem do bloco (`codeblock::lang_extension`,
+     mais de 30 linguagens mapeadas: `rust`→`.rs`, `python`→`.py`,
+     `javascript`→`.js`, `bash`→`.sh`, `powershell`→`.ps1`, etc.;
+     desconhecidas viram `.txt`);
+   - vários blocos viram `nome-1.ext`, `nome-2.ext`, …; com `/save` é aceito
+     caminho com pasta (`/save projeto/src/main.rs`) e a pasta é criada se
+     não existir;
+   - a conversa registra o **caminho absoluto** de cada arquivo (no Windows o
+     prefixo `\\?\` do `canonicalize` é removido para facilitar copiar/abrir);
+   - as notas do chat agora distinguem erro (`⚠ erro`), sucesso (`✔ ok`) e
+     aviso (`⚠ aviso`) por cor.
+
+3. **Testes**: 12 testes novos — parser de blocos (fechado, aberto, sem
+   linguagem, CRLF, cercas indentadas, vários blocos), mapa de extensões,
+   quebra de linha do código, nomes de arquivo e um teste de integração que
+   executa o salvamento de ponta a ponta (dois blocos → duas pastas/extensões
+   certas → conteúdo exato; resposta sem código → nada criado). Suíte:
+   **29 testes passando**; `cargo build --release` (o mesmo comando do CI,
+   com LTO) compilando.
+
+4. **Docs**: README com a seção "Código gerado pela IA", `Ctrl+S` na tabela
+   de atalhos e `/save` na lista de comandos; a ajuda do app (`F1`) e a lista
+   de provedores pré-configurados (agora com Cline e Fireworks) atualizadas.
+
 ## Organização
 
 - `.gitignore` criado (o conteúdo antigo estava em `gitignore.txt`, que o Git
