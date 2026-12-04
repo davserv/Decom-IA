@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=decom-ia
+GenericName=AI Chat
+Comment=Chat no terminal para múltiplas APIs de IA (grátis e pagas)
+Exec=./decom-ia
+Icon=decom-ia
+Terminal=true
+Categories=Development;Utility;
+Keywords=ai;chat;tui;llm;openai;anthropic;gemini;
+StartupNotify=false

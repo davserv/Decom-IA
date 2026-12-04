@@ -1,0 +1,211 @@
+name: release
+
+on:
+  push:
+    branches: ["app", "master"]
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    name: Linux x86_64
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Compilar
+        run: cargo build --release --locked --target x86_64-unknown-linux-gnu
+
+      - name: Empacotar
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            # Execução manual (workflow_dispatch): usa a versão do Cargo.toml.
+            version="$(grep -m1 '^version =' Cargo.toml | cut -d'"' -f2)"
+          fi
+          name="decom-ia-${version}-linux-x86_64"
+          mkdir -p "dist/${name}"
+          install -m 755 target/x86_64-unknown-linux-gnu/release/decom-ia "dist/${name}/decom-ia"
+          # README/LICENSE são opcionais: não quebram a release se faltarem.
+          for file in README.md LICENSE; do
+            if [ -f "$file" ]; then
+              install -m 644 "$file" "dist/${name}/"
+            else
+              echo "::warning title=Arquivo ausente::${file} não está no repositório"
+            fi
+          done
+          install -m 644 icons/decom-ia.png "dist/${name}/decom-ia.png"
+          install -m 644 packaging/decom-ia.desktop "dist/${name}/decom-ia.desktop"
+          tar -C dist -czf "dist/${name}.tar.gz" "${name}"
+          (cd dist && sha256sum "${name}.tar.gz" > "${name}.tar.gz.sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x86_64
+          path: dist/*
+          if-no-files-found: error
+
+  macos:
+    name: macOS universal
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Compilar (arm64 + Intel)
+        run: |
+          cargo build --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+
+      - name: Montar .app universal
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version="$(grep -m1 '^version =' Cargo.toml | cut -d'"' -f2)"
+          fi
+          name="decom-ia-${version}-macos-universal"
+          stage="dist/${name}"
+          app="${stage}/decom-ia.app"
+
+          mkdir -p "${app}/Contents/MacOS" "${app}/Contents/Resources"
+          lipo -create \
+            target/aarch64-apple-darwin/release/decom-ia \
+            target/x86_64-apple-darwin/release/decom-ia \
+            -output "${app}/Contents/MacOS/decom-ia"
+          chmod +x "${app}/Contents/MacOS/decom-ia"
+          cp icons/decom-ia.icns "${app}/Contents/Resources/AppIcon.icns"
+
+          cat <<PLIST | sed 's/^[[:space:]]*//' > "${app}/Contents/Info.plist"
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>decom-ia</string>
+            <key>CFBundleDisplayName</key><string>decom-ia</string>
+            <key>CFBundleIdentifier</key><string>com.decomia.app</string>
+            <key>CFBundleVersion</key><string>${version}</string>
+            <key>CFBundleShortVersionString</key><string>${version}</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleExecutable</key><string>decom-ia</string>
+            <key>CFBundleIconFile</key><string>AppIcon</string>
+            <key>LSMinimumSystemVersion</key><string>10.15</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          plutil -lint "${app}/Contents/Info.plist"
+          codesign --force --deep --sign - "${app}"
+
+          # Binário avulso para uso direto no terminal.
+          cp "${app}/Contents/MacOS/decom-ia" "${stage}/decom-ia"
+          chmod +x "${stage}/decom-ia"
+          for file in README.md LICENSE; do
+            if [ -f "$file" ]; then
+              cp "$file" "${stage}/"
+            else
+              echo "::warning title=Arquivo ausente::${file} não está no repositório"
+            fi
+          done
+
+          ditto -c -k --sequesterRsrc --keepParent "${stage}" "dist/${name}.zip"
+          (cd dist && shasum -a 256 "${name}.zip" > "${name}.zip.sha256")
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-universal
+          path: dist/*
+          if-no-files-found: error
+
+  windows:
+    name: Windows x86_64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Compilar (ícone embutido via build.rs)
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Empacotar
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like 'refs/tags/*') {
+            $version = $env:GITHUB_REF_NAME -replace '^v', ''
+          } else {
+            # Execução manual (workflow_dispatch): usa a versão do Cargo.toml.
+            $version = (Select-String -Path Cargo.toml -Pattern '^version\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
+          }
+          $name = "decom-ia-$version-windows-x86_64"
+          $stage = "dist/$name"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "target/x86_64-pc-windows-msvc/release/decom-ia.exe" $stage
+          # README/LICENSE/ícone são opcionais: não quebram a release se faltarem.
+          foreach ($file in @('README.md', 'LICENSE', 'icons/decom-ia.ico')) {
+            if (Test-Path -LiteralPath $file) {
+              Copy-Item -LiteralPath $file -Destination $stage
+            } else {
+              Write-Warning "$file não está no repositório"
+            }
+          }
+          Compress-Archive -Path $stage -DestinationPath "dist/$name.zip"
+          $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
+          "$hash  ${name}.zip" | Out-File -Encoding ascii "dist/${name}.zip.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: dist/*
+          if-no-files-found: error
+
+  publish:
+    name: Publicar release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Listar arquivos
+        run: ls -laR dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true
