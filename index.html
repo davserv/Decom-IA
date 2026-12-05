@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bs-theme="dark" />
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DECOM-IA | CHAT DE IA NO TERMINAL</title>
+  <meta name="description"
+    content="DECOM-IA - CHAT DE IA NO TERMINAL (TUI) PARA GERENCIAR E CONVERSAR COM VÁRIAS APIS — GRÁTIS E PAGAS — EM UM SÓ LUGAR. FEITO EM RUST. DESENVOLVIDO POR DAVIDSONBPE.">
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="application-name" content="DECOM-IA" />
+  <meta name="apple-mobile-web-app-title" content="DECOM-IA" />
+  <meta name="msapplication-starturl" content="/?Installed=decomia" />
+  <meta name="theme-color" content="#333" />
+  <meta name="msapplication-navbutton-color" content="#121a2e" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-touch-fullscreen" content="yes" />
+  <meta name="robots" content="index, follow" />
+  <meta name="googlebot" content="index, follow" />
+  <meta name="twitter:image" content="./d-framework/icon/512/favicon.png" />
+  <meta property="og:image" content="./d-framework/icon/512/favicon.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./d-framework/icon/512/favicon.png" />
+  <link rel="apple-touch-icon" type="image/png" sizes="512x512" href="./d-framework/icon/512/favicon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./d-framework/icon/192/favicon.png" />
+  <link rel="apple-touch-icon" type="image/png" sizes="192x192" href="./d-framework/icon/192/favicon.png" />
+  <link rel="icon" type="image/png" sizes="144x144" href="./d-framework/icon/144/favicon.png" />
+  <link rel="apple-touch-icon" type="image/png" sizes="144x144" href="./d-framework/icon/144/favicon.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="./d-framework/icon/96/favicon.png" />
+  <link rel="apple-touch-icon" type="image/png" sizes="96x96" href="./d-framework/icon/96/favicon.png" />
+  <link rel="icon" type="image/png" sizes="72x72" href="./d-framework/icon/72/favicon.png" />
+  <link rel="apple-touch-icon" type="image/png" sizes="72x72" href="./d-framework/icon/72/favicon.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="./d-framework/icon/48/favicon.png" />
+  <link rel="apple-touch-icon" type="image/png" sizes="48x48" href="./d-framework/icon/48/favicon.png" />
+  <link rel="icon" type="image/png" sizes="36x36" href="./d-framework/icon/36/favicon.png" />
+  <link rel="apple-touch-icon" type="image/png" sizes="36x36" href="./d-framework/icon/36/favicon.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5/dist/css/bootstrap.min.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1/font/bootstrap-icons.min.css" />
+  <link rel="stylesheet" href="./d-framework/main.css" />
+  <script src="./.well-known/register-sw.js"></script>
+  <link rel="manifest" href="manifest.json" />
+
+</head>
+
+<body>
+
+  <!-- MENU -->
+  <div class="offcanvas offcanvas-start z-12" tabindex="-1" id="offcanvasmenu" aria-labelledby="offcanvasmenuLabel"
+    style="width: 280px;">
+    <div class="offcanvas-header shadow bg-body-tertiary">
+      <h5 class="offcanvas-title" id="offcanvasmenuLabel"><i class="bi bi-columns-gap pe-3"></i> MENU</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body">
+
+      <div class="fw-light fs-6 text-uppercase">
+        ❝ Aplicativos para várias plataformas by Developer Davidsonbpe.❞
+      </div>
+      <hr>
+      <div class="d-grid gap-2">
+        <button type="button" onclick="javascript:window.open('https://github.com/davidsonbpe')"
+          class="mt-1 btn btn-secondary rounded-0 text-start fs-6 text-uppercase opacity-75">
+          <i class="bi bi-justify-left float-start pe-3"></i> GitHub
+        </button>
+        <button type="button" onclick="javascript:window.open('https://codepen.io/davidsonbpe')"
+          class="mt-1 btn btn-secondary rounded-0 text-start fs-6 text-uppercase opacity-75">
+          <i class="bi bi-justify-left float-start pe-3"></i> CodePen
+        </button>
+        <button type="button" onclick="javascript:window.open('https://pag.ae/7Y3uUnhg8')"
+          class="mt-1 btn btn-secondary rounded-0 text-start fs-6 text-uppercase opacity-75">
+          <i class="bi bi-justify-left float-start pe-3"></i> Doar com
+        </button>
+        <button type="button" title="INFORMAR"
+          onclick="javascript:alert(document.title+' | '+document.querySelector('meta[name=description]').getAttribute('content'));"
+          class="mt-1 btn btn-secondary rounded-0 text-start fs-6 text-uppercase opacity-75">
+          <i class="bi bi-justify-left float-start pe-3"></i> Informar
+        </button>
+        <button onclick="javascript:window.open('https://davidsonbpe.blogspot.com/')"
+          class="mt-1 btn btn-secondary rounded-0 text-start fs-6 text-uppercase opacity-75" type="button">
+          <i class="bi bi-justify-left float-start pe-3"></i> Developer
+        </button>
+        <button type="button" onclick="sharesbutton();"
+          class="mt-1 btn btn-secondary rounded-0 text-start fs-6 text-uppercase opacity-75">
+          <i class="bi bi-justify-left float-start pe-3"></i> Compartilhar
+        </button>
+      </div>
+    </div>
+
+    <div class="p-2 border-top">
+
+      <button type="button" class="btn btn-secondary rounded-0 fs-6 ps-4 pe-4 text-uppercase float-end opacity-75"
+        data-bs-dismiss="offcanvas">Sair</button>
+    </div>
+  </div>
+  <!-- MENU -->
+
+  <!-- NAVBAR -->
+  <nav class="navbar navbar-expand-lg fixed-top">
+    <div class="container">
+      <a class="navbar-brand d-flex align-items-center gap-2 text-white fw-bold feature-logos" type="button"
+        title="MENU" data-bs-toggle="offcanvas" data-bs-target="#offcanvasmenu" aria-controls="offcanvasmenu">
+        <img class="rounded-circle" src="./d-framework/assets/logo.webp" alt="DECOM-IA logo"> DECOM-IA
+      </a>
+      <button class="navbar-toggler text-white border-0" data-bs-toggle="collapse" data-bs-target="#nav">
+        <i class="bi bi-list fs-3"></i>
+      </button>
+      <div class="collapse navbar-collapse text-uppercase" id="nav">
+        <ul class="navbar-nav ms-auto align-items-lg-center gap-lg-2">
+          <li class="nav-item"><a class="nav-link" href="#recursos">Recursos</a></li>
+          <li class="nav-item"><a class="nav-link" href="#capturas">Capturas</a></li>
+          <li class="nav-item"><a class="nav-link" href="#download">Download</a></li>
+          <li class="nav-item"><a class="nav-link" href="#configuracao">Configuração</a></li>
+          <li class="nav-item"><a class="nav-link" href="#atalhos">Atalhos</a></li>
+          <li class="nav-item"><a class="nav-link" href="#comandos">Comandos</a></li>
+          <li class="nav-item ms-lg-2 mt-2 mt-lg-0">
+            <a class="btn btn-cta btn-sm px-3 text-uppercase" href="https://github.com/davserv/Decom-IA/releases"
+              target="_blank">
+              <i class="bi bi-github me-1"></i> GitHub
+            </a>
+          </li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <!-- HERO -->
+  <header class="hero" id="top">
+    <div class="container text-center">
+      <img src="./d-framework/assets/logo.webp" class="rounded-circle logo mb-4" alt="DECOM-IA">
+      <div><span class="badge badge-soft rounded-pill px-3 py-2 mb-3 d-inline-block">
+          <i class="bi bi-terminal me-1"></i> Feito em Rust · TUI · Streaming em tempo real</span></div>
+      <h1 class="mt-2">Chat de IA no <span class="grad">Terminal</span><br>para todas as suas APIs</h1>
+      <p class="lead text-secondary col-lg-8 mx-auto mt-3">
+        Gerencie e converse com mais de 10 provedores de IA — grátis e pagos — em um só lugar.
+        Troca rápida de provedor/modelo, gerenciador de chaves integrado e cópia de código sem depender do mouse.
+      </p>
+      <div class="d-flex gap-3 justify-content-center flex-wrap mt-4">
+        <a href="#download" class="btn btn-cta btn-lg px-4"><i class="bi bi-download me-2"></i>Baixar agora</a>
+        <a href="https://github.com/davserv/Decom-IA" target="_blank" class="btn btn-ghost btn-lg px-4">
+          <i class="bi bi-github me-2"></i>Ver no GitHub</a>
+      </div>
+      <div class="d-flex gap-4 justify-content-center flex-wrap mt-5 text-secondary small">
+        <span><i class="bi bi-check-circle-fill text-success me-1"></i>Ollama & llamafile locais</span>
+        <span><i class="bi bi-check-circle-fill text-success me-1"></i>3 formatos de API</span>
+        <span><i class="bi bi-check-circle-fill text-success me-1"></i>Exportação Markdown</span>
+        <span><i class="bi bi-check-circle-fill text-success me-1"></i>Config TOML</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- RECURSOS -->
+  <section class="section" id="recursos">
+    <div class="container">
+      <div class="text-center mb-5">
+        <h2 class="section-title">Recursos</h2>
+        <p class="section-sub mx-auto">Tudo o que você precisa para conversar com IAs direto do terminal, sem sair do
+          teclado.</p>
+      </div>
+      <div class="row g-4">
+        <div class="col-md-6 col-lg-4">
+          <div class="feature-card p-4">
+            <div class="feature-icon mb-3"><i class="bi bi-plug-fill"></i></div>
+            <h5>+10 provedores pré-configurados</h5>
+            <p>Ollama e llamafile (locais), OpenRouter, Google Gemini, Fireworks, Cline, Groq, Mistral, OpenAI,
+              Anthropic, Z.ai GLM-5, DeepSeek — com etiqueta GRÁTIS ou PAGO.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="feature-card p-4">
+            <div class="feature-icon mb-3"><i class="bi bi-lightning-charge-fill"></i></div>
+            <h5>Streaming em tempo real</h5>
+            <p>Respostas chegam token a token na tela, com cancelamento instantâneo pela tecla <span
+                class="kbd">Esc</span>.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="feature-card p-4">
+            <div class="feature-icon mb-3"><i class="bi bi-code"></i></div>
+            <h5>Código em formato próprio</h5>
+            <p>Blocos com cabeçalho, régua lateral e rodapé — <span class="kbd">Ctrl+Y</span> copia o último código e
+              <span class="kbd">Ctrl+G</span> lista todos os blocos da conversa.
+            </p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="feature-card p-4">
+            <div class="feature-icon mb-3"><i class="bi bi-key-fill"></i></div>
+            <h5>Gerenciador de chaves (F2)</h5>
+            <p>Adicione, edite, habilite/desabilite e remova provedores. A chave só é gravada depois de testar a conexão
+              na API.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="feature-card p-4">
+            <div class="feature-icon mb-3"><i class="bi bi-shield-lock-fill"></i></div>
+            <h5>Chaves por variável de ambiente</h5>
+            <p>Recomendado: use <code>GROQ_API_KEY</code>, <code>OPENAI_API_KEY</code> etc. sem gravar nada no disco —
+              ou salve com permissão restrita (600).</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="feature-card p-4">
+            <div class="feature-icon mb-3"><i class="bi bi-save-fill"></i></div>
+            <h5>Salvar código como arquivo</h5>
+            <p><span class="kbd">/salvar</span> grava qualquer bloco em arquivo editável na máquina, com a extensão
+              deduzida da linguagem (<code>codigo-1.js</code>, <code>codigo-2.py</code>…).</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CAPTURAS -->
+  <section class="section section-alt" id="capturas">
+    <div class="container">
+      <div class="text-center mb-4">
+        <h2 class="section-title">Veja em ação</h2>
+        <p class="section-sub mx-auto">O DECOM-IA rodando em Windows, Linux e macOS.</p>
+      </div>
+      <ul class="nav nav-pills justify-content-center mb-4" role="tablist">
+        <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="pill"
+            data-bs-target="#tab-win">Windows</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill"
+            data-bs-target="#tab-lin">Linux</button></li>
+        <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill"
+            data-bs-target="#tab-mac">macOS</button></li>
+      </ul>
+      <div class="tab-content col-lg-10 mx-auto">
+        <div class="tab-pane fade show active" id="tab-win"><img src="./d-framework/assets/Windows.webp"
+            class="shot shadow" alt="DECOM-IA no Windows"></div>
+        <div class="tab-pane fade" id="tab-lin"><img src="./d-framework/assets/Linux.webp" class="shot shadow"
+            alt="DECOM-IA no Linux">
+        </div>
+        <div class="tab-pane fade" id="tab-mac"><img src="./d-framework/assets/macOS.webp" class="shot shadow"
+            alt="DECOM-IA no macOS">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DOWNLOAD -->
+  <section class="section" id="download">
+    <div class="container">
+      <div class="text-center mb-5">
+        <h2 class="section-title">Baixar</h2>
+        <p class="section-sub mx-auto">Releases prontas com verificação SHA-256.</p>
+      </div>
+      <div class="row g-4 justify-content-center">
+        <div class="col-md-4">
+          <div class="download-card text-center p-4 h-100">
+            <i class="bi bi-windows os-icon"></i>
+            <h5 class="mt-3 text-white">Windows x86_64</h5>
+            <p class="ver">Versão 0.1.1.0 · ZIP + SHA-256</p>
+            <a class="btn btn-cta btn-sm"
+              href="https://github.com/davserv/Decom-IA/releases/download/release/windows-x86_64.zip">
+              <i class="bi bi-download me-1"></i>Download</a>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="download-card text-center p-4 h-100">
+            <i class="bi bi-ubuntu os-icon"></i>
+            <h5 class="mt-3 text-white">Linux x86_64</h5>
+            <p class="ver">Versão 0.1.1.0 · ZIP + SHA-256</p>
+            <a class="btn btn-cta btn-sm"
+              href="https://github.com/davserv/Decom-IA/releases/download/release/linux-x86_64.zip">
+              <i class="bi bi-download me-1"></i>Download</a>
+          </div>
+        </div>
+        <div class="col-md-4">
+          <div class="download-card text-center p-4 h-100">
+            <i class="bi bi-apple os-icon"></i>
+            <h5 class="mt-3 text-white">macOS (Intel + Apple Silicon)</h5>
+            <p class="ver">Versão 0.1.1.0 · ZIP + SHA-256</p>
+            <a class="btn btn-cta btn-sm"
+              href="https://github.com/davserv/Decom-IA/releases/download/release/macos-universal.zip">
+              <i class="bi bi-download me-1"></i>Download</a>
+          </div>
+        </div>
+      </div>
+      <div class="text-center mt-4">
+        <a href="https://github.com/davserv/Decom-IA/releases" target="_blank" class="btn btn-ghost">
+          <i class="bi bi-github me-1"></i>Todas as releases no GitHub</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONFIGURAÇÃO -->
+  <section class="section section-alt" id="configuracao">
+    <div class="container">
+      <div class="text-center mb-5">
+        <h2 class="section-title">Configuração rápida</h2>
+        <p class="section-sub mx-auto">Na primeira execução o app cria o <code>config.toml</code> no padrão do seu
+          sistema — ou defina <code>DECOMIA_CONFIG</code>.</p>
+      </div>
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <h5 class="text-white fw-bold mb-3"><i class="bi bi-1-circle-fill text-info me-2"></i>Conectar uma chave
+            (jeito mais fácil)</h5>
+          <ol class="text-secondary">
+            <li>Pressione <span class="kbd">Ctrl+K</span> (ou digite <span class="kbd">/connect</span>).</li>
+            <li>Escolha o provedor (Groq, Gemini, OpenAI…).</li>
+            <li>Cole a chave com <span class="kbd">Ctrl+V</span> e pressione <span class="kbd">Enter</span>.</li>
+            <li>O app testa a conexão; se a chave for recusada, <strong>nada é salvo</strong>.</li>
+            <li>Use <span class="kbd">/models</span> para escolher um modelo da lista real da API.</li>
+          </ol>
+          <h5 class="text-white fw-bold mt-4 mb-3"><i class="bi bi-2-circle-fill text-info me-2"></i>Variáveis de
+            ambiente (recomendado)</h5>
+          <div class="code-block">
+            <div class="code-head">
+              <span class="dot bg-danger"></span><span class="dot bg-warning"></span><span
+                class="dot bg-success"></span>
+              bash / zsh
+              <button class="btn-copy" data-copy="env">Copiar</button>
+            </div>
+            <pre class="p-3" id="code-env">export GROQ_API_KEY="..."
+export GEMINI_API_KEY="..."
+export OPENROUTER_API_KEY="..."
+export OPENAI_API_KEY="..."
+export ANTHROPIC_API_KEY="..."
+export DEEPSEEK_API_KEY="..."</pre>
+          </div>
+          <p class="text-secondary small mt-3">
+            <i class="bi bi-info-circle me-1"></i>Ollama e llamafile rodam localmente e não exigem chave.
+          </p>
+        </div>
+        <div class="col-lg-6">
+          <h5 class="text-white fw-bold mb-3"><i class="bi bi-3-circle-fill text-info me-2"></i>Exemplo de config.toml
+          </h5>
+          <div class="code-block">
+            <div class="code-head">
+              <span class="dot bg-danger"></span><span class="dot bg-warning"></span><span
+                class="dot bg-success"></span>
+              config.toml
+              <button class="btn-copy" data-copy="toml">Copiar</button>
+            </div>
+            <pre class="p-3" id="code-toml">system_prompt = "Você é um assistente útil, direto e preciso."
+active = "Groq"
+
+[model_overrides]
+Groq = "llama-3.3-70b-versatile"
+
+[[providers]]
+name = "Groq"
+flavor = "openai"
+base_url = "https://api.groq.com/openai/v1"
+api_key_env = "GROQ_API_KEY"
+models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
+tier = "free"
+requires_key = true
+enabled = true</pre>
+          </div>
+          <div class="alert border mt-3"
+            style="background:rgba(45,212,191,.08); border-color:var(--border)!important; color:var(--muted); font-size:.9rem;">
+            <i class="bi bi-lightbulb text-warning me-1"></i>
+            Formatos aceitos em <code>flavor</code>: <code>openai</code>, <code>anthropic</code> e <code>gemini</code>.
+            Para adicionar um provedor novo: <span class="kbd">F2</span> → <span class="kbd">a</span>.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ATALHOS -->
+  <section class="section" id="atalhos">
+    <div class="container">
+      <div class="text-center mb-5">
+        <h2 class="section-title">Atalhos de teclado</h2>
+        <p class="section-sub mx-auto">Tudo no teclado, sem tirar as mãos do home row.</p>
+      </div>
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="feature-card p-0 overflow-hidden">
+            <table class="table table-borderless mb-0 kbd-table">
+              <tbody>
+                <tr>
+                  <td class="ps-4"><span class="kbd">Enter</span></td>
+                  <td>enviar mensagem</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">Ctrl+K</span></td>
+                  <td>conectar/trocar a chave de API</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">Tab</span></td>
+                  <td>trocar de provedor</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">F3</span></td>
+                  <td>escolher modelo (ou <span class="kbd">c</span> para digitar um)</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">F2</span></td>
+                  <td>gerenciar provedores</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">F1</span></td>
+                  <td>ajuda</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">PgUp</span> / <span class="kbd">PgDn</span></td>
+                  <td>rolar a conversa</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">Esc</span></td>
+                  <td>cancelar resposta / fechar modal / limpar entrada</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="feature-card p-0 overflow-hidden">
+            <table class="table table-borderless mb-0 kbd-table">
+              <tbody>
+                <tr>
+                  <td class="ps-4"><span class="kbd">Ctrl+N</span></td>
+                  <td>nova conversa</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">Ctrl+E</span></td>
+                  <td>exportar conversa em Markdown</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">Ctrl+Y</span></td>
+                  <td>copiar o último código gerado</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">Ctrl+G</span></td>
+                  <td>listar os códigos da conversa (copiar/salvar)</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">Ctrl+U</span> / <span class="kbd">Ctrl+W</span></td>
+                  <td>limpar entrada / apagar palavra</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">Ctrl+C</span></td>
+                  <td>sair</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">↑</span> <span class="kbd">↓</span> <span class="kbd">Enter</span>
+                    <span class="kbd">c</span> <span class="kbd">s</span>
+                  </td>
+                  <td>navegar/copiar/salvar na lista de códigos</td>
+                </tr>
+                <tr>
+                  <td class="ps-4"><span class="kbd">espaço</span></td>
+                  <td>habilitar/desabilitar provedor (F2)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- COMANDOS -->
+  <section class="section section-alt" id="comandos">
+    <div class="container">
+      <div class="text-center mb-5">
+        <h2 class="section-title">Comandos</h2>
+        <p class="section-sub mx-auto">Digite <span class="kbd">/help</span> no app para ver a lista completa.</p>
+      </div>
+      <div class="code-block col-lg-8 mx-auto">
+        <div class="code-head">
+          <span class="dot bg-danger"></span><span class="dot bg-warning"></span><span class="dot bg-success"></span>
+          terminal
+          <button class="btn-copy" data-copy="cmds">Copiar</button>
+        </div>
+        <pre class="p-3" id="code-cmds">/help                  ajuda
+/new                   nova conversa
+/providers             lista provedores e status das chaves
+/provider &lt;nome&gt;       ativa um provedor (busca parcial)
+/connect [provedor]    conecta ou troca a chave de API
+/model &lt;nome&gt;          define o modelo
+/models                busca os modelos disponíveis na API
+/codigo                lista os códigos da conversa (copiar/salvar)
+/copiar [n]            copia o código nº n para o clipboard
+/salvar [n] arquivo    salva o código como arquivo editável
+/export [arquivo]      exporta a conversa em Markdown
+/quit                  sai</pre>
+      </div>
+
+      <div class="row g-4 mt-4 col-lg-10 mx-auto">
+        <div class="col-md-6">
+          <div class="feature-card p-4">
+            <h5 class="text-white"><i class="bi bi-exclamation-triangle-fill text-warning me-2"></i>Limitações</h5>
+            <ul class="text-secondary small mb-0">
+              <li>Sem tool calling, imagens ou anexos — foco em conversa por texto.</li>
+              <li>A conversa não é salva automaticamente; use <span class="kbd">Ctrl+E</span> para exportar.</li>
+              <li>Validação usa <code>/models</code>; provedores customizados sem esse endpoint precisam de ajuste
+                manual.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="feature-card p-4">
+            <h5 class="text-white"><i class="bi bi-clipboard-check-fill text-success me-2"></i>Copiar código sem mouse
+            </h5>
+            <p class="text-secondary small mb-0">Em modo de tela alternativa o console suspende a seleção com o mouse.
+              Por isso o DECOM-IA copia o código por dentro — sempre o texto original, sem as quebras da tela — com
+              fallback automático para OSC 52 quando o clipboard nativo não está disponível.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row g-4 mt-5 col-lg-10 mx-auto">
+
+      <div class="col-sm">
+        <div title="github.com/davserv/Decom-IA" class="feature-card p-4" type="button"
+          onclick="javascript:window.open('https://github.com/davserv/Decom-IA/', '_blank');">
+          <h5 class="text-white">
+            <a class="d-flex align-items-center gap-2 text-white fw-bold text-decoration-none">
+              <img class="rounded-4" src="./d-framework/assets/logo-arg.webp" width="50" height="50" alt="DECOM-IA logo">
+              CONHEÇA A VERSÃO DECOM IA AGENTE SIMPLES.
+            </a>
+
+          </h5>
+          <p class="text-secondary small mb-0">É UM AGENTE SIMPLES DE IA QUE RODA NO SEU TERMINAL. ELE SE CONECTA COM
+            VÁRIOS PROVEDORES DE IA..</p>
+        </div>
+      </div>
+
+
+  </section>
+
+  <!-- FOOTER -->
+  <footer class="py-5">
+    <div class="container text-center text-uppercase">
+      <div class="d-flex justify-content-center flex-wrap gap-2 mb-4">
+        <a class="social" href="https://github.com/davidsonbpe/" target="_blank" title="GitHub"><i
+            class="bi bi-github"></i></a>
+        <a class="social" href="https://pag.ae/7Y3uUnhg8" target="_blank" title="Doar"><i
+            class="bi bi-heart-fill"></i></a>
+        <a class="social" href="https://dav7.pages.dev/" target="_blank" title="DAV7"><i class="bi bi-globe"></i></a>
+        <a class="social" href="https://codepen.io/davidsonbpe/" target="_blank" title="CodePen"><i
+            class="bi bi-code"></i></a>
+        <a class="social" href="https://www.youtube.com/@decomtvs" target="_blank" title="YouTube"><i
+            class="bi bi-youtube"></i></a>
+        <a class="social" href="https://davidsonbpe.blogspot.com/" target="_blank" title="Blog"><i
+            class="bi bi-journal-text"></i></a>
+        <a class="social" href="https://huggingface.co/kexel" target="_blank" title="HuggingFace"><i
+            class="bi bi-robot"></i></a>
+        <a class="social" href="https://stackblitz.com/@redek-dp" target="_blank" title="StackBlitz"><i
+            class="bi bi-lightning"></i></a>
+        <a class="social" href="https://www.facebook.com/decomrradio/" target="_blank" title="Facebook"><i
+            class="bi bi-facebook"></i></a>
+        <a class="social" href="https://www.instagram.com/davidsonbpe/" target="_blank" title="Instagram"><i
+            class="bi bi-instagram"></i></a>
+      </div>
+      <p class="text-secondary small mb-1">Licença MIT · Developed by <strong class="text-white">DAVIDSONBPE</strong>
+      </p>
+      <p class="text-secondary small">© <span id="datacedencer">2009</span> DECOM-IA</p>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="./d-framework/main.js"></script>
+  <script src="https://cdn.jsdelivr.net/gh/redek-dp/servdevanalytics@gh-pages/v1/app.id.js"></script>
+
+</body>
+
+</html>
